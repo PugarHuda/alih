@@ -1,0 +1,75 @@
+{
+  "chainId": 11155111,
+  "ens": {
+    "registrar": "0xf633e7fc17e2bbe0d0965d18ec1821dcb754a3d3",
+    "ethRegistry": "0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4",
+    "universalResolver": "0x24e1d8e068620b647ca097f961a61055f4f42d72",
+    "factory": "0xda70306c98e97ece36f997a21368e53298572991",
+    "resolverImpl": "0x115eb53f0c60696633855f90b138178fb40b2b2c",
+    "userRegistryImpl": "0x9bd8a88719068d09ecee662f36c0e3856708366a",
+    "mockUsdc": "0x240b0316df57887dbbe58b586508b19e633a14aa",
+    "bloxFactory": "0xd0b7fb73518a6f02a06213c909ecb9f410c48da8"
+  },
+  "userRegistry": "0x3E5C1Cc4Fd1338f8d79DF357cB6c10cFaf2C7b15",
+  "reviewers": [
+    "0x0174fd7dc6b7ad2415690f80f605cc8f907f62ee",
+    "0x8b02cb26d14f3785f5f3f6939d4d17a60da2fbf9",
+    "0x01d483881a5161eaa85bf57307614efb984e3543"
+  ],
+  "alihEth": {
+    "tokenId": "26956638150613620819518407462677278670069572334747919811105893317629402152960",
+    "tx": "0x3634510d72a35029e7ebbeccce50088c87baf852125dae9b4ab1dc492b53a36e",
+    "paid": "160.000009 MockUSDC"
+  },
+  "failedAlihRegistry": "0x5faaa90f52c872ff87df41646469772d8653ea7f",
+  "alihRegistry": "0x115dfb372be2efc3326f88a3aaa201602995d224",
+  "bloxchain": {
+    "kopi": "0xee5EAb180966386C90E93dbA560229711D80174B",
+    "ramai": "0xf0fc1b5bE2396Ea225E5cf3063657F42E0D01A0c",
+    "beli": "0x6297709bD532D48b44038685edF37b837b5B4722",
+    "owner": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+    "note": "predictClone(owner, owner, index, 0): minted by the owner"
+  },
+  "businesses": {
+    "kopi": {
+      "name": "kopi.alih.eth",
+      "node": "0xdca1bfc7d7e10a7c401220dd2bf814a540c849b027db38ba481ddd1b230f9829",
+      "resolver": "0x62103635578F3fee57eEF4F237138dD4bD75e06f",
+      "controller": "0xee5EAb180966386C90E93dbA560229711D80174B",
+      "agent": "0x31dcd9304539ea9b25b78f6c13b5b86680e6f3e3",
+      "hederaAccount": "0.0.11685541",
+      "tx": "0x4dc14d07b911251321170880d64ce65739c270594993d3085737bdf6208dfe00"
+    },
+    "ramai": {
+      "name": "ramai.alih.eth",
+      "node": "0x69d2d6f49e8ed9fd1e81a04f001fc28574b64aa2b8e8aceadccf264a909d3b3d",
+      "resolver": "0xDECA3AB0A92FFDcdD7ea4B1c1601F45E33102160",
+      "controller": "0xf0fc1b5bE2396Ea225E5cf3063657F42E0D01A0c",
+      "agent": "0xbed25b7ad3235ff995704b39518b7c62953d7d16",
+      "hederaAccount": "0.0.10388560",
+      "tx": "0x062fc365cb06509f3404afd3f47a3fa524151f5ca36bdc1a28cc7101bc7d3a50"
+    },
+    "audit": {
+      "name": "audit.alih.eth",
+      "node": "0x114ed6e701a412fc58bca126db7cb0f2036823e4f1187170088897f42e942539",
+      "resolver": "0x9e0106Bb0316b1bAD637Ca2238eBF4455F721C56",
+      "controller": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+      "agent": "0x0174fd7dc6b7ad2415690f80f605cc8f907f62ee",
+      "hederaAccount": "0.0.11685553",
+      "tx": "0x8d837b3775e40788dc68f35cbbbc6fc31c3e9af90884e8c2aab83cccd7e8c1c0"
+    },
+    "beli": {
+      "name": "beli.alih.eth",
+      "node": "0x4411685749afcd8f42f48ea31f3ed2000ceae5120e10a20df11a030dcbe000c6",
+      "resolver": "0x96d44c76f13E1c855b0dD3e14DcC714660FaC492",
+      "controller": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+      "agent": "0xbf092c5b96aef4b943be10ee9b9207bbee194072",
+      "hederaAccount": "0.0.10388401",
+      "tx": "0x2348e88ea953d4c04ca1f3be3e84d2ae0b9b3fdf42d8baa6bdd87ddf2469143c"
+    }
+  },
+  "handedOver": {
+    "to": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+    "note": "alih.eth token + UserRegistry root roles. Ops keeps AlihRegistry.admin (spawn only)."
+  }
+}

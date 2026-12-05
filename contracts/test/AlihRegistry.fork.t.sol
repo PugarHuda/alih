@@ -46,8 +46,8 @@ contract AlihRegistryForkTest is Test {
         string[] memory k = new string[](2);
         string[] memory v = new string[](2);
         (k[0], v[0]) = ("agent-endpoint[mcp]", "https://alih.example/kopi/mcp");
-        (k[1], v[1]) = ("agent-registration[0x000100000101280000][338]", "1");
-        node = reg.spawn("kopi", controller, agent, k, v, hex"0001000001012814" hex"31dcd9304539ea9b25b78f6c13b5b86680e6f3e3");
+        (k[1], v[1]) = ("agent-registration[0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e][338]", "1");
+        node = reg.spawn("kopi", controller, agent, k, v, hex"0001000002012814" hex"31dcd9304539ea9b25b78f6c13b5b86680e6f3e3");
     }
 
     function text(string memory key) internal view returns (string memory) {
@@ -67,7 +67,7 @@ contract AlihRegistryForkTest is Test {
 
     function test_spawnWritesRecordsAndNameIsHeldByRegistry() public view {
         assertEq(text("agent-endpoint[mcp]"), "https://alih.example/kopi/mcp");
-        assertEq(text("agent-registration[0x000100000101280000][338]"), "1");
+        assertEq(text("agent-registration[0x00010000020128148004a818bfb912233c491871b3d84c89a494bd9e][338]"), "1");
         assertEq(data("payment-preference").length, 28);
         assertEq(node, reg.namehash("kopi"));
     }
@@ -124,7 +124,7 @@ contract AlihRegistryForkTest is Test {
 
         address buyer = makeAddr("bloxchain-beli");
         address newAgent = makeAddr("beli-agent");
-        bytes memory payTo = hex"0001000001012814" hex"bf092c5b96aef4b943be10ee9b9207bbee194072";
+        bytes memory payTo = hex"0001000002012814" hex"bf092c5b96aef4b943be10ee9b9207bbee194072";
         bytes32 outcome = keccak256("hedera settle tx");
         bytes32 d = reg.transferDigest(node, buyer, newAgent, payTo, outcome);
         bytes[] memory sigs = new bytes[](2);
