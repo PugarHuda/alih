@@ -156,5 +156,61 @@
         "status": "reverted"
       }
     ]
-  }
+  },
+  "bridge": [
+    {
+      "kind": "transfer",
+      "biz": "kopi",
+      "hedera": {
+        "listing": 1,
+        "seller": "0x31dCD9304539eA9b25b78f6c13B5B86680e6f3E3",
+        "buyer": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
+        "priceUsdc": 1.086733,
+        "tx": "0x46cdc450dd1f4515afcb7357867b00e2231b2b11bf0fbfe172a82b21d9030d00",
+        "at": "1796471830.005521208"
+      },
+      "to": {
+        "label": "beli",
+        "controller": "0x6297709bD532D48b44038685edF37b837b5B4722",
+        "agent": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
+        "payTo": "0x0001000002012814bf092c5b96aef4b943be10ee9b9207bbee194072"
+      },
+      "outcome": "0xcc69ab1e02661389c1d4b5eda8473438c69f9ae833aae0eb4fa049202644fe1f",
+      "signers": [
+        "AUDIT",
+        "REVIEWER2"
+      ],
+      "sepoliaTx": "0xc1e241bf6ddbf54fa9afbd995b418b17a012de237350a8e568b3ee4be4e12b75",
+      "after": {
+        "controller": "0x6297709bD532D48b44038685edF37b837b5B4722",
+        "agent": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
+        "accounts": [],
+        "pruned": false,
+        "payTo": "0.0.10388401"
+      }
+    },
+    {
+      "kind": "prune",
+      "biz": "ramai",
+      "hedera": {
+        "challenge": 0,
+        "tx": "0x8470db3a6f264fefa398b83cd2d74ccad843c46d68573bf5351d5972e43d56f9",
+        "at": "1796471452.797420758"
+      },
+      "outcome": "0xc517a4555493e9986cb61176be0638a5fdb44e348bbd4222ecedf27a3d9134fd",
+      "signers": [
+        "AUDIT",
+        "REVIEWER2"
+      ],
+      "sepoliaTx": "0xfab37cf5f62e11541601102b96afe8fdc2cd2f53412fe43d0374ba1e518ef052",
+      "after": {
+        "controller": "0xf0fc1b5bE2396Ea225E5cf3063657F42E0D01A0c",
+        "agent": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
+        "accounts": [
+          "0xEa1441149c87cCbeBA864D516ba1FEb5B78c4082"
+        ],
+        "pruned": true
+      }
+    }
+  ]
 }

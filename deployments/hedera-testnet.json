@@ -70,5 +70,27 @@
     "evm": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
     "wallet": "Rabby, held by the builder",
     "role": "owner of alih.eth and of the Bloxchain accounts"
+  },
+  "erc8004Feedback": [
+    {
+      "biz": "kopi",
+      "agentId": 338,
+      "auditedBps": 10000,
+      "verdictHash": "0xc8f0754b6c8e230353d908ad120963166b22b0167ab6fd86abec0efd62894129",
+      "tx": "0x6b0f725b34a653237c030420ff50de3de2217bab3d5668edd9afeec9135c863e"
+    },
+    {
+      "biz": "ramai",
+      "agentId": 339,
+      "auditedBps": 1000,
+      "verdictHash": "0x42382e312fa8f30054dc3c7b498f72b939b569e825a6417e2536c62ecc0bbb86",
+      "tx": "0x1272c05958723ed4f583698156a580a7b8c082de712d224b2c5c7603a4ee5934"
+    }
+  ],
+  "erc8004Uris": {
+    "kopi": "0x3bce7e187603010f5a2a865237dafaf808c32a1a5a785e03bcc6f0fb0ce822cf",
+    "ramai": "0xf59af31f277123311e8cc4ce0818ea4f1bd5d0bd8736ec701603b14255e0b2cf",
+    "audit": "0x3bfcf6a9fb18bff08a8d3d14c834238b2f2c14a52a5eabffecc2b0d43a530556",
+    "beli": "0x6f29da06ad1422d9de6cfc830f1530243f0130a8e4e7f85c56251a175ed98d1f"
   }
 }
