@@ -9,7 +9,7 @@ import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { checkedPrice } from './shared/saucer.ts';
 import { usdcBalance, pk } from './shared/alih.ts';
 import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
-import { proposeTopUp } from './shared/vault.ts';
+import { proposeTopUp, topUpMemo, excessOver } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
 
@@ -51,9 +51,9 @@ export async function bid(biz: string, approval?: string) {
   if (r.raw.status === 'ERROR') {
     if (!String(r.raw.error).includes('blocked by policy') || v.priceUsdc <= POLICY.maxBidUsdc) throw new Error(r.raw.error);
     // Blocked: propose the excess from the 2-of-2 vault. Only a human ScheduleSign releases it.
-    const excess = Math.ceil((v.priceUsdc - POLICY.maxBidUsdc) * 1e6) / 1e6;
+    const excess = excessOver(v.priceUsdc, POLICY.maxBidUsdc);
     decision.action = 'escalate';
-    decision.schedule = await proposeTopUp(excess, `beli: ${excess} USDC to bid ${v.priceUsdc} on ${biz}.alih.eth`);
+    decision.schedule = await proposeTopUp(excess, topUpMemo(biz, v.priceUsdc, excess));
     decision.note = `bid ${v.priceUsdc} USDC is over the ${POLICY.maxBidUsdc} USDC cap; proposed ${excess} USDC from the vault (schedule ${decision.schedule}), waiting for the human`;
   } else Object.assign(decision, r.raw);
   await log(decision);

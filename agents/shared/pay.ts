@@ -6,11 +6,13 @@ import { createClientHederaSigner } from '@x402/hedera';
 import { keyOf, type Role } from './hedera.ts';
 import { submit, TOPICS } from './hcs.ts';
 
-export async function paidFetch(role: Role, url: string, { maxTinybar = 50_000_000n, init }: { maxTinybar?: bigint; init?: RequestInit } = {}) {
+/** `payTo`, when given, is enforced inside the x402 client on the very request that gets paid. */
+export async function paidFetch(role: Role, url: string, { maxTinybar = 50_000_000n, init, payTo }: { maxTinybar?: bigint; init?: RequestInit; payTo?: string } = {}) {
   const signer = createClientHederaSigner(process.env[`${role}_ACCOUNT_ID`]!, keyOf(role) as any, { network: 'hedera:testnet' });
   const client = x402Client.fromConfig({
     schemes: [{ network: 'hedera:testnet', client: new ExactHederaScheme(signer) }],
     spendControls: { allowedAssets: [{ network: 'hedera:testnet', asset: '0.0.0', maxAmountPerPayment: String(maxTinybar) }] },
+    policies: payTo ? [(_v: number, reqs: any[]) => reqs.filter((r) => r.payTo === payTo)] : [],
   } as any);
   const res = await wrapFetchWithPayment(fetch, client)(url, init);
   const header = res.headers.get('PAYMENT-RESPONSE') ?? res.headers.get('X-PAYMENT-RESPONSE');

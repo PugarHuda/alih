@@ -47,5 +47,23 @@
     "account": "0.0.11744896",
     "key": "2-of-2 KeyList: beli agent key + human key",
     "human": "0x01d483881a5161eaa85bf57307614efb984e3543"
+  },
+  "erc8004": {
+    "kopi": {
+      "agentId": 338,
+      "tx": "0x0df6da315a74f6ec2968147851e30d5b299409cf453a5cd4946d6cd3e0a4a7b3"
+    },
+    "ramai": {
+      "agentId": 339,
+      "tx": "0xddf992d346fd8a29483ae35c180da1d09e452b80a4192f6dfea5be7acb58c952"
+    },
+    "audit": {
+      "agentId": 340,
+      "tx": "0x475c3d5baf8ff7815204aff11e9e2d0defc7a62c9ed4fbe6263f3ae586156d8e"
+    },
+    "beli": {
+      "agentId": 341,
+      "tx": "0x91fa5cbe0877258929cf49aa22449f98cad08f94111d05e5fcd9dd505395f2da"
+    }
   }
 }

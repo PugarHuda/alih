@@ -1,7 +1,7 @@
 // beli's vault: a Hedera account whose key is a 2-of-2 KeyList (agent key + human key). The agent
 // can only PROPOSE moving vault USDC to its hot wallet (native ScheduleCreate); nothing moves until
 // the human adds a ScheduleSign. Unsigned, the schedule expires.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import {
   AccountCreateTransaction, KeyList, Hbar, TransferTransaction, ScheduleCreateTransaction, ScheduleSignTransaction,
   PrivateKey, Client, AccountId, Timestamp,
@@ -35,10 +35,11 @@ export async function fundVault(usdc: number) {
 
 /** The agent proposes: vault -> beli hot wallet. Signed by the agent's half of the key only. */
 export async function proposeTopUp(usdc: number, memo: string) {
+  if (memo.length > 100) throw new Error('memo over 100 bytes');
   const beli = agent('BELI');
   const amt = Math.round(usdc * 1e6);
   const inner = new TransferTransaction().addTokenTransfer(USDC, vaultId(), -amt).addTokenTransfer(USDC, beli.id, amt);
-  const tx = await new ScheduleCreateTransaction().setScheduledTransaction(inner).setScheduleMemo(memo.slice(0, 100))
+  const tx = await new ScheduleCreateTransaction().setScheduledTransaction(inner).setScheduleMemo(memo)
     .setExpirationTime(Timestamp.fromDate(new Date(Date.now() + 2 * 3600_000))).freezeWith(beli.client).sign(keyOf('BELI'));
   const rx = await (await tx.execute(beli.client)).getReceipt(beli.client);
   beli.client.close();
@@ -54,15 +55,27 @@ export async function humanApprove(scheduleId: string) {
   return rx.status.toString();
 }
 
-/** Approved = executed, carries the human's signature, and moved at least `usdc` vault -> beli. */
-export async function approvedTopUp(scheduleId: string, usdc: number) {
+/** The memo binds a top-up to one bid: business, bid amount, and the exact excess over the cap. */
+export const topUpMemo = (biz: string, bid: number, excess: number) => `alih top-up ${excess} USDC for bid ${bid} on ${biz}.alih.eth`;
+export const excessOver = (bid: number, cap: number) => Math.ceil((bid - cap) * 1e6) / 1e6;
+
+const USED = new URL('../../deployments/approvals-used.json', import.meta.url);
+const used = (): string[] => (existsSync(USED) ? JSON.parse(readFileSync(USED, 'utf8')) : []);
+export const markUsed = (id: string) => writeFileSync(USED, JSON.stringify([...new Set([...used(), id])], null, 1) + '\n');
+
+/**
+ * Approved for THIS bid = executed, never used before, memo names this business and bid, carries the
+ * human's signature, and moved exactly the excess from the vault to beli.
+ */
+export async function approvedTopUp(scheduleId: string, biz: string, bid: number, cap: number) {
+  if (!/^0\.0\.\d+$/.test(scheduleId) || used().includes(scheduleId)) return false;
+  const excess = excessOver(bid, cap);
   const s = await (await fetch(`${MIRROR}/schedules/${scheduleId}`)).json();
-  if (!s.executed_timestamp) return false;
+  if (!s.executed_timestamp || s.memo !== topUpMemo(biz, bid, excess)) return false;
   const humanPub = Buffer.from(humanKey().publicKey.toBytesRaw()).toString('hex');
   if (!s.signatures?.some((x: any) => Buffer.from(x.public_key_prefix, 'base64').toString('hex') === humanPub)) return false;
   const t = (await (await fetch(`${MIRROR}/transactions?timestamp=${s.executed_timestamp}`)).json()).transactions?.[0];
-  const beli = process.env.BELI_ACCOUNT_ID;
-  const got = (t?.token_transfers ?? []).filter((x: any) => x.token_id === USDC && x.account === beli).reduce((a: number, x: any) => a + x.amount, 0);
-  const left = (t?.token_transfers ?? []).filter((x: any) => x.token_id === USDC && x.account === vaultId()).reduce((a: number, x: any) => a + x.amount, 0);
-  return t?.result === 'SUCCESS' && left < 0 && got >= Math.round(usdc * 1e6);
+  const moved = (acct: string) => (t?.token_transfers ?? []).filter((x: any) => x.token_id === USDC && x.account === acct).reduce((a: number, x: any) => a + x.amount, 0);
+  const amt = Math.round(excess * 1e6);
+  return t?.result === 'SUCCESS' && moved(vaultId()) === -amt && moved(process.env.BELI_ACCOUNT_ID!) === amt;
 }

@@ -10,9 +10,9 @@ import { payToOf, type Biz } from './directory.ts';
 import { paidFetch } from './pay.ts';
 import { agent, type Role } from './hedera.ts';
 import { TOPICS, submit } from './hcs.ts';
-import { approvedTopUp } from './vault.ts';
+import { approvedTopUp, markUsed } from './vault.ts';
 
-export const LIMITS = { maxBidUsdc: 10, maxSwapHbar: 10, maxSlippageBps: 100 };
+export const LIMITS = { maxBidUsdc: Number(process.env.ALIH_MAX_BID_USDC ?? 10), maxSwapHbar: 10, maxSlippageBps: 100 };
 export const TOOLS = { swap: 'alih_swap_hbar_for_usdc_tool', bid: 'alih_bid_tool', pay: 'alih_pay_x402_tool' };
 
 abstract class AlihTool extends BaseTool {
@@ -36,13 +36,14 @@ class SwapTool extends AlihTool {
 class BidTool extends AlihTool {
   method = TOOLS.bid; name = 'Bid on an alih business';
   description = 'Escrow a USDC bid on the active AlihMarket listing of <biz>.alih.eth';
-  parameters = z.object({ biz: z.string(), usdc: z.number().positive(), approval: z.string().optional() });
+  parameters = z.object({ biz: z.string(), usdc: z.number().positive(), approval: z.string().regex(/^0\.0\.\d+$/).optional() });
   async coreAction(p: { biz: string; usdc: number }) {
     const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(p.biz)])) - 1;
     if (listing < 0) throw new Error(`${p.biz} is not listed`);
     const amount = BigInt(Math.round(p.usdc * 1e6));
     await approveUsdc(this.role, MARKET, amount);
     const r = await send(this.role, MARKET, marketAbi, 'bid', [BigInt(listing), amount]);
+    if (p.approval) markUsed(p.approval);
     const log = (r.rx as any).logs?.find((l: any) => l.topics?.length === 4);
     return { raw: { status: 'SUCCESS', tx: r.hash, listing, bidId: log ? Number(BigInt(log.topics[1])) : null }, humanMessage: `bid ${p.usdc} USDC on ${p.biz}` };
   }
@@ -53,12 +54,8 @@ class PayTool extends AlihTool {
   description = 'Buy one call from <biz>.alih.eth over x402, paying the payTo its name resolves to';
   parameters = z.object({ biz: z.string(), url: z.string().url(), payTo: z.string() });
   async coreAction(p: { biz: string; url: string; payTo: string }) {
-    // The policy checked p.payTo against ENS; the server's 402 must ask to be paid exactly there.
-    const offer = await fetch(p.url);
-    const req = JSON.parse(Buffer.from(offer.headers.get('PAYMENT-REQUIRED') ?? '', 'base64').toString() || '{}');
-    const asked = req.accepts?.map((x: any) => x.payTo) ?? [];
-    if (!asked.length || asked.some((x: string) => x !== p.payTo)) throw new Error(`402 asks for ${asked.join(',')}, ENS says ${p.payTo}`);
-    const r = await paidFetch(this.role, p.url);
+    // The policy checked p.payTo against ENS; the x402 client refuses any requirement paying elsewhere.
+    const r = await paidFetch(this.role, p.url, { payTo: p.payTo });
     if (!r.tx) throw new Error('no settlement');
     return { raw: { status: 'SUCCESS', tx: r.tx, body: r.body }, humanMessage: `paid ${p.biz}` };
   }
@@ -74,7 +71,7 @@ export class AlihBuyerPolicy extends AbstractPolicy {
       if (!(p.usdc > 0)) return true;
       if (p.usdc <= LIMITS.maxBidUsdc) return false;
       // Over the cap only with a human-approved top-up from the 2-of-2 vault covering the excess.
-      return !(p.approval && (await approvedTopUp(p.approval, p.usdc - LIMITS.maxBidUsdc)));
+      return !(p.approval && (await approvedTopUp(p.approval, p.biz, p.usdc, LIMITS.maxBidUsdc)));
     }
     if (method === TOOLS.swap) return !(p.hbar > 0 && p.hbar <= LIMITS.maxSwapHbar && p.slippageBps <= LIMITS.maxSlippageBps);
     if (method === TOOLS.pay) return p.payTo !== (await payToOf(p.biz as Biz));
