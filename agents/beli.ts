@@ -6,7 +6,7 @@
 //   node agents/beli.ts bid <biz>
 import { privateKeyToAccount } from 'viem/accounts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
-import { quote, swapHbarForUsdc } from './shared/saucer.ts';
+import { checkedPrice, swapHbarForUsdc } from './shared/saucer.ts';
 import { MARKET, marketAbi, bizNode, send, read, usdcBalance, approveUsdc, pk } from './shared/alih.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
@@ -24,7 +24,7 @@ export async function value(biz: string) {
   const disclosed = await disclosedOf(biz);
   const a = await audit(mirror(), { business, disclosed, from: SINCE, to: String(Math.floor(Date.now() / 1000)) });
   if (a.unresolved.length) throw new Error(`audit incomplete: ${a.unresolved.join(', ')}`);
-  const perHbar = await quote(100_000_000n); // live SaucerSwap price, USDC (6dp) per HBAR
+  const perHbar = (await checkedPrice()).ref; // 30-min SaucerSwap TWAP, USDC (6dp) per HBAR; spot must agree within 2%
   const auditedHbar = a.audited / 1e8, claimedHbar = a.claimed / 1e8;
   const usdc = (auditedHbar * POLICY.multiple * Number(perHbar)) / 1e6;
   const share = a.claimed ? a.audited / a.claimed : 0;
