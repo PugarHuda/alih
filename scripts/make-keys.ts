@@ -15,6 +15,6 @@ writeFileSync(out, [
   `OPS_ACCOUNT_ID=${id}`, `OPS_EVM_ADDRESS=${ev(ops)}`, `OPS_PRIVATE_KEY=0x${ops.toStringRaw()}`,
   `REVIEWER2_EVM_ADDRESS=${ev(r2)}`, `REVIEWER2_PRIVATE_KEY=0x${r2.toStringRaw()}`,
   `HUMAN_EVM_ADDRESS=${ev(human)}`, `HUMAN_PRIVATE_KEY=0x${human.toStringRaw()}`, '',
-].join('\n'));
+].join('\n'), { mode: 0o600, flag: 'wx' }); // owner-only, never overwrite existing keys
 console.log({ ops: id, opsEvm: ev(ops), reviewer2: ev(r2), human: ev(human) });
 process.exit(0);

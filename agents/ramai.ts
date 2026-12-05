@@ -39,7 +39,7 @@ async function setup() {
   const c2 = Client.forTestnet().setOperator(h2, k2);
   await (await new TransferTransaction().addHbarTransfer(h2, new Hbar(-0.01)).addHbarTransfer(h1, new Hbar(0.01)).execute(c2)).getReceipt(c2);
   c2.close();
-  writeFileSync(SECRETS, `RAMAI_H1_ACCOUNT_ID=${h1}\nRAMAI_H1_PRIVATE_KEY=${k1.toStringRaw()}\nRAMAI_H2_ACCOUNT_ID=${h2}\nRAMAI_H2_PRIVATE_KEY=${k2.toStringRaw()}\n`);
+  writeFileSync(SECRETS, `RAMAI_H1_ACCOUNT_ID=${h1}\nRAMAI_H1_PRIVATE_KEY=${k1.toStringRaw()}\nRAMAI_H2_ACCOUNT_ID=${h2}\nRAMAI_H2_PRIVATE_KEY=${k2.toStringRaw()}\n`, { mode: 0o600, flag: 'wx' });
   const d = JSON.parse(readFileSync(DEPLOY, 'utf8'));
   d.ramaiHidden = { h1, h2, note: 'NOT disclosed by ramai. H1 created by ramai, H2 auto-created by H1. Published here only after the fact, for the demo.' };
   writeFileSync(DEPLOY, JSON.stringify(d, null, 2) + '\n');
