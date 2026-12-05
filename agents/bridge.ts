@@ -118,7 +118,8 @@ async function run(kind: 'transfer' | 'transfer2' | 'prune', biz: string) {
   const rx = await pub.waitForTransactionReceipt({ hash });
   if (rx.status !== 'success') throw new Error(`${call.fn} reverted: ${hash}`);
   record.sepoliaTx = hash;
-  const [controller, agentAddr, , accounts, pruned] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node] });
+  // Read at the receipt's block: a load-balanced RPC can still answer from the block before it.
+  const [controller, agentAddr, , accounts, pruned] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node], blockNumber: rx.blockNumber });
   record.after = { controller, agent: agentAddr, accounts, pruned, payTo: kind !== 'prune' ? await payTo(`${biz}.alih.eth`).catch(() => null) : undefined };
   const n = JSON.parse(readFileSync(OUT, 'utf8'));
   (n.bridge ??= []).push(record);

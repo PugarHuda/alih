@@ -12,7 +12,7 @@ Record the screens silently first, then the narration, then cut.
 | 1 | 0:00–0:15 | https://alih-sooty.vercel.app (top) | "ramai claimed 3 HBAR … 0.3 HBAR came from real buyers", both bars |
 | 2 | 0:15–0:35 | same page, slowly scroll the hero note | the two wallet ids and "created by ramai itself" |
 | 3 | 0:35–1:00 | terminal: `node scripts/pay-once.ts AUDIT "https://alih-sooty.vercel.app/kopi/v1/brief"` | the 402, the paid answer, `volatility.from: oracle7.lien.eth` and its `paidTx` |
-| 4 | 1:00–1:20 | dashboard table "The businesses, read from ENS now" | kopi controlled by beli's Bloxchain account, paid to `0.0.10388401`, ramai pruned with a disclosed account |
+| 4 | 1:00–1:20 | dashboard table "The businesses, read from ENS now" | kopi controlled by audit's Bloxchain account and paid to `0.0.11685553` (two sales later), ramai pruned with a disclosed account |
 | 5 | 1:20–1:50 | HashScan: HCS decisions topic [0.0.11744645](https://hashscan.io/testnet/topic/0.0.11744645), then the vault schedule `0.0.11744939` | beli's valuation, swap, bid; the over-cap bid refused, then the human's ScheduleSign |
 | 6 | 1:50–2:20 | dashboard timeline steps 2–3, click "verdict" (HashScan resolve tx) | challenge, 2-of-3 signatures, bond slashed, buyer refunded, schedule deleted |
 | 7a | 2:20–2:35 | dashboard "What the chain refused" | NoPermission, NotController, EACUnauthorizedAccountRoles |

@@ -18,6 +18,14 @@ const hash = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`;
 const hashAcct = (a: string) => `https://hashscan.io/testnet/account/${a}`;
 const a = (href: string, text: string) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 const hbar = (t: number) => (t / 1e8).toLocaleString('en', { maximumFractionDigits: 2 });
+// A mirror-style transaction id (payer@seconds.nanos) as HashScan's path form (payer-seconds-nanos).
+const hashTxId = (id: string) => `https://hashscan.io/testnet/transaction/${id.replace('@', '-').replace(/\.(\d+)$/, '-$1')}`;
+/** kopi's AlihMarket2 sale, after its earn-out: the name moved and the next payment followed it. */
+function handover() {
+  const t = (s.bridge ?? []).filter((b: any) => b.kind === 'transfer2' && b.biz === 'kopi').at(-1);
+  if (!t) return '';
+  return ` With the earn-out closed, the reviewers moved kopi.alih.eth to the buyer's Bloxchain account ${a(eth(t.sepoliaTx), 'on Sepolia')}, and the next payment for a brief went to the buyer${t.nextPayment ? ` ${a(hashTxId(t.nextPayment.tx), 'on Hedera')}` : ''}.`;
+}
 const when = (unix: number | string) => new Date(Number(unix) * 1000).toUTCString().replace(' GMT', ' UTC').slice(5, 22) + ' UTC';
 const regAbi = parseAbi(['function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)']);
 
@@ -148,7 +156,7 @@ ${h.v2?.demo?.resolve ? (() => {
   const d = h.v2.demo, e = d.verdict, price = Number(d.price) / 1e6, held = Number(d.holdback) / 1e6, claim = Number(d.claimTinybar);
   const paid = held * Math.min(Number(e.audited), claim) / claim, [a1, a2] = h.v2.attempts;
   return `<h2>Paid for revenue that keeps coming</h2>
-<p>AlihMarket2 holds back part of the price until the business shows the revenue it claimed. beli, which owns kopi since the first sale, listed it again with a claim of ${hbar(claim)} HBAR of outside revenue over a five-minute earn-out. The audit agent bought it for ${price} USDC. With no keeper, the network settled it (HIP-1215) and paid ${price - held} USDC, keeping ${held} USDC back. During the earn-out kopi sold ${e.payments} briefs, both to our own audit agent. Two reviewers ran alih-2 over the window with our own accounts disclosed and signed ${hbar(Number(e.audited))} HBAR of outside revenue: ${paid.toFixed(2)} USDC went to the seller and ${(held - paid).toFixed(2)} USDC back to the buyer ${a(hash(d.resolve.tx), 'resolve')}.</p>
+<p>AlihMarket2 holds back part of the price until the business shows the revenue it claimed. beli, which owned kopi after the first sale, listed it again with a claim of ${hbar(claim)} HBAR of outside revenue over a five-minute earn-out. The audit agent bought it for ${price} USDC. With no keeper, the network settled it (HIP-1215) and paid ${price - held} USDC, keeping ${held} USDC back. During the earn-out kopi sold ${e.payments} briefs, both to our own audit agent. Two reviewers ran alih-2 over the window with our own accounts disclosed and signed ${hbar(Number(e.audited))} HBAR of outside revenue: ${paid.toFixed(2)} USDC went to the seller and ${(held - paid).toFixed(2)} USDC back to the buyer ${a(hash(d.resolve.tx), 'resolve')}.${handover()}</p>
 <p class="caption">The bond had to be at least ${h.v2.params.bondBps / 100}% of the price and stayed locked through the earn-out. A seller cannot list a business it already sold. It took three deployments. Hedera refused two scheduled calls in one transaction (${a(hash(a1.failed.tx), 'NO_SCHEDULING_ALLOWED_AFTER_SCHEDULED_RECURSION')}), so the earn-out default is armed in its own transaction. Then a settle scheduled one second after the deadline ran in a block that started before it and reverted, so schedules now run five seconds late (that run was settled by hand, ${a(hash(a2.manualSettle), 'settle')}).</p>`;
 })() : ''}
 
