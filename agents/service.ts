@@ -11,10 +11,14 @@ import { BUSINESSES, payToOf, type Biz } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
 import { waitUntil } from '@vercel/functions';
 import { dashboard } from './dashboard.ts';
+import { paidFetch, logCost } from './shared/pay.ts';
+import { payTo, disclosed } from './shared/ens.ts';
+import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 
 const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blocky402.com';
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
 export const PRICE_TINYBAR = '10000000'; // 0.1 HBAR
+export const AUDIT_PRICE_TINYBAR = '5000000'; // 0.05 HBAR
 
 /**
  * The brief: HBAR/USD from two Hedera mainnet sources that need no key. The network's own exchange
@@ -33,7 +37,27 @@ export async function brief() {
   const worst = Math.max(Math.abs(dexGap), Math.abs(nextMove));
   const risk = worst > 0.03 ? 'high' : worst > 0.01 ? 'medium' : 'low';
   return { pair: 'HBAR/USD', networkRate: network, nextNetworkRate: next, dexPrice, dexGap, nextMove, risk,
-    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986'], at: rate.timestamp };
+    volatility: await volatility(),
+    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986', `${ORACLE7.name} (x402, bought by the seller)`], at: rate.timestamp };
+}
+
+// An input bought from another team's agent: oracle7.lien.eth's last-hour HBAR-USD snapshot, 0.01 HBAR
+// over x402. Its ENS name has no payment record yet, so payTo is pinned to the account it publishes.
+// ponytail: one purchase per 10 minutes per instance; the brief still answers if oracle7 is down.
+const ORACLE7 = { name: 'oracle7.lien.eth', url: 'https://oracle7-production.up.railway.app/quote/HBAR-USD', payTo: '0.0.11716440', tinybar: 1_000_000n };
+let vol: { at: number; value: any } | null = null;
+async function volatility() {
+  if (vol && Date.now() - vol.at < 600_000) return vol.value;
+  if (!process.env.KOPI_PRIVATE_KEY) return null;
+  try {
+    const r = await paidFetch('KOPI', ORACLE7.url, { maxTinybar: ORACLE7.tinybar, payTo: ORACLE7.payTo });
+    vol = { at: Date.now(), value: { from: ORACLE7.name, ...r.body, paidTx: r.tx } };
+    if (r.tx) waitUntil(logCost('KOPI', 'kopi.alih.eth', `${ORACLE7.name} HBAR-USD`, String(ORACLE7.tinybar), r.tx, ORACLE7.payTo).catch((e) => console.error('ledger', e)));
+  } catch (e) {
+    console.error('oracle7', e);
+    vol = { at: Date.now(), value: null };
+  }
+  return vol.value;
 }
 
 const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register('hedera:*', new ExactHederaScheme({}));
@@ -52,18 +76,39 @@ const routes = Object.fromEntries(BUSINESSES.map((biz) => [`GET /${biz}/v1/brief
   } },
   resource: `${ORIGIN}/${biz}/v1/brief`,
 }]));
+// audit.alih.eth sells the verifier itself: audited revenue of any Hedera account or ENS-named agent.
+routes['GET /audit/v1/pnl'] = {
+  accepts: [{ scheme: 'exact', network: 'hedera:testnet', price: { asset: '0.0.0', amount: AUDIT_PRICE_TINYBAR }, payTo: () => payTo('audit.alih.eth') }],
+  description: 'audit.alih.eth: audited revenue of a Hedera account; payments from accounts it created or funded are excluded',
+  mimeType: 'application/json',
+  extensions: { bazaar: {
+    info: { input: { type: 'http', method: 'GET', queryParams: { account: '0.0.12345', name: 'optional ENS name; its ENSIP-28 accounts count as disclosed', days: '1-7, default 7' } },
+      output: { type: 'json', example: { business: '0.0.12345', payments: 30, claimedHbar: 3, auditedHbar: 0.3, evidence: [{ type: 'E1', payer: '0.0.67890' }], verdictHash: '0x…' } } },
+    schema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', required: ['input'], properties: { input: { type: 'object', required: ['type', 'method'], properties: { type: { const: 'http' }, method: { const: 'GET' } } } } },
+  } },
+  resource: `${ORIGIN}/audit/v1/pnl`,
+} as any;
 
 // Ledger: once the facilitator has settled, the business records the revenue it just earned.
 app.use((req, res, next) => {
-  const biz = req.path.split('/')[1] as Biz;
-  if (BUSINESSES.includes(biz) && TOPICS) res.on('finish', () => {
+  const biz = req.path.split('/')[1];
+  const role = biz.toUpperCase();
+  // Only a seller whose key this deployment holds writes its own ledger line.
+  if ([...BUSINESSES, 'audit'].includes(biz) && TOPICS && process.env[`${role}_PRIVATE_KEY`]) res.on('finish', () => {
     const header = res.getHeader('PAYMENT-RESPONSE') ?? res.getHeader('X-PAYMENT-RESPONSE');
     if (!header) return;
     const s = decodePaymentResponseHeader(String(header));
     // waitUntil keeps a Vercel function alive until the write lands; locally it is a no-op.
-    waitUntil(submit(TOPICS.ledger, biz.toUpperCase() as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: PRICE_TINYBAR, payer: s.payer, tx: s.transaction, item: 'brief' })
+    waitUntil(submit(TOPICS.ledger, role as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: biz === 'audit' ? AUDIT_PRICE_TINYBAR : PRICE_TINYBAR, payer: s.payer, tx: s.transaction, item: biz === 'audit' ? 'audit' : 'brief' })
       .catch((e) => console.error('ledger', e)));
   });
+  next();
+});
+// Bad input is refused before the paywall, so nobody pays for a 400.
+app.get('/audit/v1/pnl', (req, res, next) => {
+  const { account, name, days = '7' } = req.query as Record<string, string>;
+  if (!/^0\.0\.\d+$/.test(account ?? '') && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name ?? '')) return res.status(400).json({ error: 'give account=0.0.N or name=<ens name>' });
+  if (!(Number(days) >= 1 && Number(days) <= 7)) return res.status(400).json({ error: 'days must be 1 to 7' });
   next();
 });
 app.use(paymentMiddleware(routes as any, server));
@@ -97,7 +142,24 @@ app.get('/', async (req, res, next) => {
 });
 app.get('/', async (_req, res) => {
   const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => { console.error('payTo', biz, e); return null; }) })));
-  res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, repo: 'https://github.com/PugarHuda/alih' });
+  res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, audit: { name: 'audit.alih.eth', endpoint: `${ORIGIN}/audit/v1/pnl?account=0.0.N&days=7`, price: '0.05 HBAR (x402, hedera:testnet)' }, repo: 'https://github.com/PugarHuda/alih' });
+});
+app.get('/audit/v1/pnl', async (req, res) => {
+  const { account, name, days = '7' } = req.query as Record<string, string>;
+  try {
+    // A name supplies the account (its payment-preference) and the accounts it disclosed (ENSIP-28).
+    const business = account ?? await payTo(name);
+    const to = Math.floor(Date.now() / 1000);
+    const a = await Promise.race([
+      audit(mirror(), { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to) }),
+      new Promise<never>((_, j) => setTimeout(() => j(new Error('audit took over 120 s')), 120_000)),
+    ]);
+    // An error status means x402 does not settle: the caller pays only for a finished audit.
+    res.json({ name: name ?? null, ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash: hashOf(a) });
+  } catch (e) {
+    console.error('audit', e);
+    res.status(502).json({ error: 'audit could not finish; you were not charged' });
+  }
 });
 for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (_req, res) => res.json({ business: `${biz}.alih.eth`, ...(await brief()) }));
 

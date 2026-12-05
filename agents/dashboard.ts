@@ -15,7 +15,7 @@ const hash = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`;
 const hashAcct = (a: string) => `https://hashscan.io/testnet/account/${a}`;
 const a = (href: string, text: string) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
 const hbar = (t: number) => (t / 1e8).toLocaleString('en', { maximumFractionDigits: 2 });
-const when = (unix: number | string) => new Date(Number(unix) * 1000).toUTCString().replace(' GMT', ' UTC').slice(5, 22);
+const when = (unix: number | string) => new Date(Number(unix) * 1000).toUTCString().replace(' GMT', ' UTC').slice(5, 22) + ' UTC';
 const regAbi = parseAbi(['function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)']);
 
 async function live(biz: string) {
@@ -116,6 +116,6 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 ${req ? `<h2>Waiting for the owner</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}
 
-<footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). Discovery: ${a('/.well-known/ucp', 'UCP profile')}, ${a('https://api.testnet.blocky402.com/discovery/resources', 'Blocky402 bazaar')}. ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
+<footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). Audit any Hedera account: <code>GET /audit/v1/pnl?account=0.0.N</code> (x402, 0.05 HBAR). Discovery: ${a('/.well-known/ucp', 'UCP profile')}, ${a('https://api.testnet.blocky402.com/discovery/resources', 'Blocky402 bazaar')}. ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
 </main></html>`;
 }

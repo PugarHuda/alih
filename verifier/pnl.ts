@@ -63,7 +63,7 @@ export async function inbound(get: Get, account: string, from: string, to: strin
 /** `creators`: the fee payer of the creating transaction and every account that funded it. */
 export type Creation = { account: string; creator: string; creators: string[]; how: 'explicit' | 'auto-create'; tx: string; ts: string };
 
-/** Who created `account`, from its creation record (PLAN ง4 SPIKE-2). */
+/** Who created `account`, from its creation record (PLAN ยง4 SPIKE-2). */
 export async function creatorOf(get: Get, account: string): Promise<Creation | null> {
   const info = await get(`/accounts/${account}?transactions=false`);
   const ts = info.created_timestamp;

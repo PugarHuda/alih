@@ -18,7 +18,7 @@ In the demo, `ramai.alih.eth` claimed 3 HBAR from 30 payments; 0.3 HBAR was real
 
 ## How it's made
 
-- **Hedera:** x402 via Blocky402 (`@x402/express`, `@x402/hedera`), payTo resolved from ENS on each request; Hedera Agent Kit 4.2 custom tools with an `AbstractPolicy` (caps, payTo must match ENS, seller must hold the name) and `HcsAuditTrailHook`; HCS ledger and decision topics; SaucerSwap V2 swaps with a TWAP-based minimum (the plugin's swap tool sends `amountOutMinimum: 0`, so we call the router ourselves); a native 2-of-2 KeyList vault where the agent can only `ScheduleCreate` and the human `ScheduleSign`s; AlihCourt and AlihMarket in Solidity with HIP-1215 `scheduleCall` settlement; ERC-8004 identities and audit results as reputation feedback.
+- **Hedera:** x402 via Blocky402 (`@x402/express`, `@x402/hedera`), payTo resolved from ENS on each request; the brief buys a volatility input from another team's agent (`oracle7.lien.eth`) over x402, and `audit.alih.eth` sells the verifier itself (`/audit/v1/pnl`) in the bazaar; Hedera Agent Kit 4.2 custom tools with an `AbstractPolicy` (caps, payTo must match ENS, seller must hold the name) and `HcsAuditTrailHook`; HCS ledger and decision topics; SaucerSwap V2 swaps with a TWAP-based minimum (the plugin's swap tool sends `amountOutMinimum: 0`, so we call the router ourselves); a native 2-of-2 KeyList vault where the agent can only `ScheduleCreate` and the human `ScheduleSign`s; AlihCourt and AlihMarket in Solidity with HIP-1215 `scheduleCall` settlement; ERC-8004 identities and audit results as reputation feedback.
 - **Verifier:** TypeScript over the mirror node. Evidence E1 (creator chain) and E2 (funding share), fixpoint, fail-closed, canonical JSON verdict with a hash the reviewers re-derive before signing. Recorded fixtures replay byte for byte in tests.
 - **ENSv2 (Sepolia):** `alih.eth` with its own UserRegistry; AlihRegistry holds each subname, deploys one PermissionedResolver per business (so EAC rights are per name), checks ENSIP-28 EIP-712 consents on chain, and applies quorum-signed transfers and prunes. Reads go through UniversalResolverV2 and are pinned to the expected resolver.
 - **Bloxchain:** BasicAccount per business via BasicFactory (`createx-v1.1.0`); guard batch registers AlihRegistry's functions, role batch adds an OPERATOR role for the agent key. A localhost owner console lets the human mint and sign batches in Rabby. Rehearsed end to end on an anvil fork first.
@@ -26,4 +26,4 @@ In the demo, `ramai.alih.eth` claimed 3 HBAR from 30 payments; 0.3 HBAR was real
 
 ## Bloxchain feedback
 
-Form submitted; notes in `FEEDBACK-bloxchain.md`.
+Notes in `FEEDBACK-bloxchain.md`.

@@ -92,5 +92,16 @@
     "ramai": "0xf59af31f277123311e8cc4ce0818ea4f1bd5d0bd8736ec701603b14255e0b2cf",
     "audit": "0x3bfcf6a9fb18bff08a8d3d14c834238b2f2c14a52a5eabffecc2b0d43a530556",
     "beli": "0x6f29da06ad1422d9de6cfc830f1530243f0130a8e4e7f85c56251a175ed98d1f"
-  }
+  },
+  "externalInputs": [
+    {
+      "buyer": "kopi.alih.eth",
+      "seller": "oracle7.lien.eth",
+      "sellerAccount": "0.0.11716440",
+      "item": "HBAR-USD 1h volatility snapshot",
+      "tinybar": 1000000,
+      "tx": "0.0.7162784@1796478160.484097048",
+      "at": "2026-12-05T13:42Z"
+    }
+  ]
 }

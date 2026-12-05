@@ -16,7 +16,7 @@ Live: **https://alih-sooty.vercel.app** (dashboard in a browser; JSON for agents
 |---|---|---|---|
 | `kopi.alih.eth` | honest business: sells an HBAR/USD risk brief over x402 | [0.0.11685541](https://hashscan.io/testnet/account/0.0.11685541) | 338 |
 | `ramai.alih.eth` | dishonest business: washes revenue through hidden wallets | [0.0.10388560](https://hashscan.io/testnet/account/0.0.10388560) | 339 |
-| `audit.alih.eth` | auditor: runs the verifier, challenges, posts reputation | [0.0.11685553](https://hashscan.io/testnet/account/0.0.11685553) | 340 |
+| `audit.alih.eth` | auditor: runs the verifier, challenges, posts reputation, sells audits over x402 | [0.0.11685553](https://hashscan.io/testnet/account/0.0.11685553) | 340 |
 | `beli.alih.eth` | buyer: prices businesses on audited revenue only | [0.0.10388401](https://hashscan.io/testnet/account/0.0.10388401) | 341 |
 
 ## How it works
@@ -50,13 +50,13 @@ Live: **https://alih-sooty.vercel.app** (dashboard in a browser; JSON for agents
 | Requirement | Evidence |
 |---|---|
 | Agent with its own Hedera account that earns and spends | Each agent has its own ECDSA account (table above). `kopi` earns x402 fees; `beli` and `audit` pay x402 and swap. |
-| Payment for work done; pays for its own input | x402 settlements by the Blocky402 fee payer `0.0.7162784`, for example `0.0.7162784@1796475694.966878701` |
+| Payment for work done; pays for its own input | x402 settlements by the Blocky402 fee payer `0.0.7162784`, for example `0.0.7162784@1796475694.966878701`. The brief's volatility input is bought from another team's agent, `oracle7.lien.eth` (0.01 HBAR over x402, at most once per 10 minutes): [`0.0.7162784@1796478160.484097048`](https://hashscan.io/testnet/transaction/0.0.7162784-1796478160-484097048), logged as a cost on the HCS ledger |
 | Revenue and cost ledger on HashScan | HCS ledger [0.0.11744644](https://hashscan.io/testnet/topic/0.0.11744644) (written by the business that earned, from Vercel too) and decisions [0.0.11744645](https://hashscan.io/testnet/topic/0.0.11744645) |
 | Agent decides and executes DeFi actions | `beli`: values a business at audited revenue × 3 × SaucerSwap TWAP, swaps HBAR→USDC (own `exactInput`, min-out from the pool TWAP, not the plugin's `amountOutMinimum: 0`), escrows a bid. `kopi`/`ramai`: swap to post a bond. `audit`: swaps for the challenge deposit |
 | Guardrails | `AlihBuyerPolicy` (Agent Kit `AbstractPolicy`): bid ≤ 10 USDC, swap ≤ 10 HBAR at ≤ 100 bps, x402 payTo must equal the live ENS record, and no bid on a listing whose seller does not hold the name now. Over the cap: the agent can only propose a native `ScheduleCreate` from a 2-of-2 vault ([0.0.11744896](https://hashscan.io/testnet/account/0.0.11744896)); the human's `ScheduleSign` executed schedule `0.0.11744939` |
 | HCS audit trail | `HcsAuditTrailHook` on every tool call, plus refusals logged as decisions |
 | Markets | Sale of `kopi`: listing 1 settled by the network ([settle](https://hashscan.io/testnet/transaction/0x46cdc450dd1f4515afcb7357867b00e2231b2b11bf0fbfe172a82b21d9030d00)) for 1.086733 USDC. `ramai`: challenge 0 PROVEN ([resolve](https://hashscan.io/testnet/transaction/0x8470db3a6f264fefa398b83cd2d74ccad843c46d68573bf5351d5972e43d56f9)) |
-| Extras | UCP profile + Blocky402 bazaar; ERC-8004 identities 338–341 and audit feedback ([kopi 10000 bps](https://hashscan.io/testnet/transaction/0x6b0f725b34a653237c030420ff50de3de2217bab3d5668edd9afeec9135c863e), [ramai 1000 bps](https://hashscan.io/testnet/transaction/0x1272c05958723ed4f583698156a580a7b8c082de712d224b2c5c7603a4ee5934)); multi-agent |
+| Extras | UCP profile + Blocky402 bazaar (the brief, and `GET /audit/v1/pnl?account=0.0.N` at 0.05 HBAR: any team can audit any Hedera account, or an ENS-named agent with its ENSIP-28 disclosures); ERC-8004 identities 338–341 and audit feedback ([kopi 10000 bps](https://hashscan.io/testnet/transaction/0x6b0f725b34a653237c030420ff50de3de2217bab3d5668edd9afeec9135c863e), [ramai 1000 bps](https://hashscan.io/testnet/transaction/0x1272c05958723ed4f583698156a580a7b8c082de712d224b2c5c7603a4ee5934)); multi-agent |
 
 Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4FF4E440F9e7c8C3E5ec2A5c9816c2C7b8bdAB66), AlihMarket [`0x1075…dD93`](https://hashscan.io/testnet/contract/0x1075f947BAeEd281E3918A65c6Ca6C9bb1B6dD93).
 
@@ -102,7 +102,7 @@ Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file 
 
 - **The audit sees only on-chain relationships.** A wallet funded through an exchange, or by a friend, is invisible to E1/E2. The ENSIP-28 list and the bond shift the risk to the seller; they do not remove it.
 - **The quorum is trusted.** Two of three reviewers carry Hedera outcomes to Sepolia; it is not a light client. Today all three reviewer keys are the builder's (`audit`, a second auditor key, and a human key).
-- **All counterparties are the builder's own agents.** No other team's agent paid or was audited during the event.
+- **Revenue comes only from the builder's own agents so far.** alih pays another team's agent (`oracle7.lien.eth`) for an input, and sells audits to anyone through the bazaar, but no other team has paid alih yet. The one paid call to `/audit/v1/pnl` so far (`0.0.7162784@1796478343.385813217`) was our own listing test from the deployer account, and it is not counted as revenue.
 - **AlihMarket does not reset the bond owner after a sale.** A seller that already sold can list again on Hedera. The bridge refuses to move the name for such a sale, and the buyer policy refuses to bid on it, but the contract itself does not.
 - **Testnets only.** Hedera testnet and Sepolia (MockUSDC paid for `alih.eth`).
 - **Sepolia gas.** Since Glamsterdam, a BasicAccount mint costs about 76.5M gas, not the 16.7M the factory docs state. Every limit here is estimated against the live chain.
