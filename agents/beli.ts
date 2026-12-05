@@ -35,7 +35,16 @@ export async function value(biz: string) {
 
 export async function bid(biz: string, approval?: string) {
   const v = await value(biz);
-  const decision = { agent: 'beli', action: 'bid', biz, ...v, policy: POLICY } as any;
+  if (approval) {
+    // The human approved one exact bid. Bid that amount, if the valuation has not moved more than 2%.
+    const memo = (await (await fetch(`https://testnet.mirrornode.hedera.com/api/v1/schedules/${approval}`)).json()).memo ?? '';
+    const m = /for bid ([\d.]+) on ([a-z0-9-]+)\.alih\.eth$/.exec(memo);
+    if (!m || m[2] !== biz) throw new Error(`approval ${approval} is not for ${biz}`);
+    const approved = Number(m[1]);
+    if (Math.abs(approved - v.priceUsdc) / v.priceUsdc > 0.02) throw new Error(`valuation moved to ${v.priceUsdc}; approved bid was ${approved}`);
+    v.priceUsdc = approved;
+  }
+  const decision = { agent: 'beli', action: 'bid', biz, ...v, approval, policy: POLICY } as any;
   if (v.share < POLICY.minAuditedShare) decision.note = `only ${(v.share * 100).toFixed(0)}% of claimed revenue is arm's-length; bidding on that part only`;
   const me = privateKeyToAccount(pk('BELI')).address;
   const need = BigInt(Math.round(v.priceUsdc * 1e6));
