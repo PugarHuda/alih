@@ -1,0 +1,9 @@
+.env*
+node_modules/
+.playwright-mcp/
+.claude/
+out/
+cache/
+broadcast/*/31337/
+.next/
+.vercel
