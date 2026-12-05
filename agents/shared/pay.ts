@@ -1,0 +1,25 @@
+// x402 client for the agents: pay a Hedera exact-scheme endpoint in HBAR, return the answer and
+// the settlement tx. The payer logs the cost to the HCS ledger when it is an alih business.
+import { wrapFetchWithPayment, x402Client, decodePaymentResponseHeader } from '@x402/fetch';
+import { ExactHederaScheme } from '@x402/hedera/exact/client';
+import { createClientHederaSigner } from '@x402/hedera';
+import { keyOf, type Role } from './hedera.ts';
+import { submit, TOPICS } from './hcs.ts';
+
+export async function paidFetch(role: Role, url: string, { maxTinybar = 50_000_000n, init }: { maxTinybar?: bigint; init?: RequestInit } = {}) {
+  const signer = createClientHederaSigner(process.env[`${role}_ACCOUNT_ID`]!, keyOf(role) as any, { network: 'hedera:testnet' });
+  const client = x402Client.fromConfig({
+    schemes: [{ network: 'hedera:testnet', client: new ExactHederaScheme(signer) }],
+    spendControls: { allowedAssets: [{ network: 'hedera:testnet', asset: '0.0.0', maxAmountPerPayment: String(maxTinybar) }] },
+  } as any);
+  const res = await wrapFetchWithPayment(fetch, client)(url, init);
+  const header = res.headers.get('PAYMENT-RESPONSE') ?? res.headers.get('X-PAYMENT-RESPONSE');
+  const receipt = header ? decodePaymentResponseHeader(header) : null;
+  if (!res.ok) throw new Error(`${url} -> ${res.status} ${await res.text()}`);
+  return { body: await res.json(), tx: receipt?.transaction as string | undefined, receipt };
+}
+
+/** Log a cost an alih business paid. */
+export async function logCost(role: Role, biz: string, item: string, tinybar: string, tx: string, to: string) {
+  if (TOPICS) await submit(TOPICS.ledger, role, { v: 1, biz, kind: 'cost', asset: 'HBAR', tinybar, payee: to, tx, item });
+}
