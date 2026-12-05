@@ -3,6 +3,8 @@
 //
 //   node agents/service.ts            (port 4021)
 import express from 'express';
+import { existsSync } from 'node:fs';
+import { privateKeyToAccount } from 'viem/accounts';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
 import { paymentMiddleware } from '@x402/express';
@@ -12,6 +14,7 @@ import { submit, TOPICS } from './shared/hcs.ts';
 import { waitUntil } from '@vercel/functions';
 import { dashboard } from './dashboard.ts';
 import { paidFetch, logCost } from './shared/pay.ts';
+import { books, counterparty } from './shared/books.ts';
 import { payTo, disclosed } from './shared/ens.ts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 
@@ -19,6 +22,8 @@ const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blo
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
 export const PRICE_TINYBAR = '10000000'; // 0.1 HBAR
 export const AUDIT_PRICE_TINYBAR = '5000000'; // 0.05 HBAR
+if (!process.env.ATTEST_PRIVATE_KEY && existsSync(new URL('../.env.attest', import.meta.url))) process.loadEnvFile(new URL('../.env.attest', import.meta.url));
+const ATTEST = process.env.ATTEST_PRIVATE_KEY ? privateKeyToAccount(process.env.ATTEST_PRIVATE_KEY as `0x${string}`) : null;
 const MAX_MIRROR_READS = 400; // ramai's whole audit needs far fewer
 
 /**
@@ -103,7 +108,7 @@ app.use((req, res, next) => {
     if (!header) return;
     const s = decodePaymentResponseHeader(String(header));
     // waitUntil keeps a Vercel function alive until the write lands; locally it is a no-op.
-    waitUntil(submit(TOPICS.ledger, role as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: biz === 'audit' ? AUDIT_PRICE_TINYBAR : PRICE_TINYBAR, payer: s.payer, tx: s.transaction, item: biz === 'audit' ? 'audit' : 'brief' })
+    waitUntil(submit(TOPICS.ledger, role as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: biz === 'audit' ? AUDIT_PRICE_TINYBAR : PRICE_TINYBAR, payer: s.payer, counterparty: counterparty(s.payer), tx: s.transaction, item: biz === 'audit' ? 'audit' : 'brief' })
       .catch((e) => console.error('ledger', e)));
   });
   next();
@@ -130,6 +135,19 @@ function ucp(biz?: Biz) {
   };
 }
 app.get('/.well-known/ucp', (_req, res) => res.json(ucp()));
+// A2A-style agent card, so other agents can find what alih sells and how to check its attestations.
+app.get('/.well-known/agent.json', (_req, res) => res.json({
+  name: 'alih', description: 'Auditable agent revenue, with a bond on the line, so agent businesses can change hands.', url: ORIGIN,
+  network: 'hedera:testnet', ens: 'alih.eth', methodology: 'alih-2', attestationSigner: ATTEST?.address ?? null,
+  skills: [
+    { id: 'audit', method: 'GET', path: '/audit/v1/pnl?account=0.0.N|name=<ens>&days=1-7', price: '0.05 HBAR', payment: 'x402 exact', seller: 'audit.alih.eth' },
+    ...BUSINESSES.map((b) => ({ id: `${b}.brief`, method: 'GET', path: `/${b}/v1/brief`, price: '0.1 HBAR', payment: 'x402 exact', seller: `${b}.alih.eth` })),
+    { id: 'books', method: 'GET', path: '/books', price: 'free' },
+  ],
+  topics: TOPICS ?? null, repo: 'https://github.com/PugarHuda/alih',
+}));
+// Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
+app.get('/books', async (_req, res) => res.json(await books()));
 for (const biz of BUSINESSES) app.get(`/${biz}/.well-known/ucp`, (_req, res) => res.json(ucp(biz)));
 app.get('/ucp/brief.openapi.json', (_req, res) => res.json({
   openapi: '3.1.0', info: { title: 'alih brief', version: '1' },
@@ -161,9 +179,12 @@ app.get('/audit/v1/pnl', async (req, res) => {
       if (Date.now() > deadline || ++reads > MAX_MIRROR_READS) throw new Error('audit over its time or read budget');
       return get(path);
     };
-    const a = await audit(bounded, { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to) });
+    const a = await audit(bounded, { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to), method: 'alih-2' });
     // An error status means x402 does not settle: the caller pays only for a finished audit.
-    res.json({ name: name ?? null, ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash: hashOf(a) });
+    const verdictHash = hashOf(a) as `0x${string}`;
+    // The attestation key holds no funds and no role: it only signs verdict hashes (EIP-191).
+    const attestation = ATTEST ? { signer: ATTEST.address, signature: await ATTEST.signMessage({ message: { raw: verdictHash } }) } : null;
+    res.json({ name: name ?? null, ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash, attestation });
   } catch (e) {
     console.error('audit', e);
     res.status(502).json({ error: 'audit could not finish; you were not charged' });

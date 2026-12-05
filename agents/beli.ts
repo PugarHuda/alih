@@ -12,6 +12,7 @@ import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
 import { proposeTopUp, topUpMemo, excessOver, approvedTopUp } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
+import { paidFetch, logCost } from './shared/pay.ts';
 
 export const POLICY = {
   multiple: 3,               // price = audited revenue in the window x 3
@@ -24,13 +25,17 @@ export const SINCE = String(Date.UTC(2026, 11, 3, 17) / 1000); // hacking starte
 export async function value(biz: string) {
   const business = await accountOf(biz);
   const disclosed = await disclosedOf(biz);
-  const a = await audit(mirror(), { business, disclosed, from: SINCE, to: String(Math.floor(Date.now() / 1000)) });
+  const a = await audit(mirror(), { business, disclosed, from: SINCE, to: String(Math.floor(Date.now() / 1000)), method: 'alih-2' });
   if (a.unresolved.length) throw new Error(`audit incomplete: ${a.unresolved.join(', ')}`);
   const perHbar = (await checkedPrice()).ref; // 30-min SaucerSwap TWAP, USDC (6dp) per HBAR; spot must agree within 2%
   const auditedHbar = a.audited / 1e8, claimedHbar = a.claimed / 1e8;
-  const usdc = (auditedHbar * POLICY.multiple * Number(perHbar)) / 1e6;
+  // Revenue from one customer is worth less than the same revenue from many: HHI 2500 or less keeps
+  // the full multiple, a single customer (HHI 10000) halves it.
+  const c = a.concentration!;
+  const concentrationFactor = 1 - Math.min(1, Math.max(0, (c.hhi - 2500) / 7500)) * 0.5;
+  const usdc = (auditedHbar * POLICY.multiple * concentrationFactor * Number(perHbar)) / 1e6;
   const share = a.claimed ? a.audited / a.claimed : 0;
-  return { biz, business, claimedHbar, auditedHbar, share, usdcPerHbar: Number(perHbar) / 1e6, priceUsdc: Math.floor(usdc * 1e6) / 1e6, auditHash: hashOf(a), evidence: a.evidence.length };
+  return { biz, business, claimedHbar, auditedHbar, share, usdcPerHbar: Number(perHbar) / 1e6, priceUsdc: Math.floor(usdc * 1e6) / 1e6, auditHash: hashOf(a), method: a.method, evidence: a.evidence.length, concentration: c, concentrationFactor };
 }
 
 export async function bid(biz: string, approval?: string) {
@@ -48,6 +53,14 @@ export async function bid(biz: string, approval?: string) {
     v.priceUsdc = approved;
   }
   const decision = { agent: 'beli', action: 'bid', biz, ...v, approval, policy: POLICY } as any;
+  // A second opinion from an LLM bought over x402 from another team's agent. It may veto or lower the
+  // bid, never raise it; if it is unavailable the deterministic valuation stands.
+  if (!approval) {
+    const o = await opinion(v).catch((e) => ({ error: String(e?.message ?? e).slice(0, 200) }) as any);
+    decision.opinion = o;
+    if (o?.action === 'pass') { decision.action = 'pass'; await log(decision); return decision; }
+    if (o?.maxUsdc > 0 && o.maxUsdc < v.priceUsdc) v.priceUsdc = Math.floor(o.maxUsdc * 1e6) / 1e6;
+  }
   if (v.share < POLICY.minAuditedShare) decision.note = `only ${(v.share * 100).toFixed(0)}% of claimed revenue is arm's-length; bidding on that part only`;
   const me = privateKeyToAccount(pk('BELI')).address;
   const need = BigInt(Math.round(v.priceUsdc * 1e6));
@@ -70,6 +83,27 @@ export async function bid(biz: string, approval?: string) {
   } else Object.assign(decision, r.raw);
   await log(decision);
   return decision;
+}
+
+const RHIZO = { name: 'rhizo', url: 'https://api.rhizo.reza.dev/v1/chat/completions', payTo: '0.0.11716689', model: 'nvidia/nemotron-3-super-120b' };
+
+/** Ask an LLM for {action, maxUsdc, rationale}, from the valuation numbers only. */
+export async function opinion(v: Awaited<ReturnType<typeof value>>) {
+  const body = JSON.stringify({ model: RHIZO.model, temperature: 0, max_tokens: 400, messages: [
+    { role: 'system', content: 'You review acquisitions of small AI agent businesses. Answer with JSON only: {"action":"bid"|"pass","maxUsdc":number,"rationale":"one or two sentences"}. Never exceed the proposed price.' },
+    { role: 'user', content: JSON.stringify({ business: `${v.biz}.alih.eth`, claimedHbar: v.claimedHbar, auditedHbar: v.auditedHbar, auditedShare: v.share, provenRelatedPayers: v.evidence, customers: v.concentration, usdcPerHbar: v.usdcPerHbar, proposedPriceUsdc: v.priceUsdc }) },
+  ] });
+  const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body };
+  // Read the HBAR price from the free 402 first, so the cost booked is exactly what was paid.
+  const quote = await fetch(RHIZO.url, init);
+  const reqs = JSON.parse(Buffer.from(quote.headers.get('PAYMENT-REQUIRED') ?? '', 'base64').toString() || '{}').accepts ?? [];
+  const tinybar = BigInt(reqs.find((r: any) => r.network === 'hedera:testnet' && r.asset === '0.0.0' && r.payTo === RHIZO.payTo)?.amount ?? 0);
+  if (!tinybar || tinybar > 20_000_000n) throw new Error(`rhizo price ${tinybar} tinybar is outside 0-0.2 HBAR`);
+  const r = await paidFetch('BELI', RHIZO.url, { maxTinybar: tinybar, payTo: RHIZO.payTo, init });
+  if (r.tx) await logCost('BELI', 'beli.alih.eth', `${RHIZO.name} LLM opinion`, String(tinybar), r.tx, RHIZO.payTo).catch(() => {});
+  const text: string = r.body?.choices?.[0]?.message?.content ?? '';
+  const j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  return { by: RHIZO.name, model: RHIZO.model, paidTx: r.tx, action: j.action === 'pass' ? 'pass' : 'bid', maxUsdc: Number(j.maxUsdc) || 0, rationale: String(j.rationale ?? '').slice(0, 400) };
 }
 
 async function log(d: object) {

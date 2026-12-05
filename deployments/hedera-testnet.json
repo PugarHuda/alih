@@ -103,5 +103,21 @@
       "tx": "0.0.7162784@1796478160.484097048",
       "at": "2026-12-05T13:42Z"
     }
-  ]
+  ],
+  "builderAccounts": {
+    "note": "Every Hedera account the builder controls. Payments between them are the builder paying itself: never outside revenue. The verifier cannot link them on chain (all were created from the Hedera portal), so this list is a declaration.",
+    "accounts": {
+      "0.0.10367999": "deployer",
+      "0.0.11685541": "kopi",
+      "0.0.10388560": "ramai",
+      "0.0.11685553": "audit",
+      "0.0.10388401": "beli",
+      "0.0.11744711": "ramai H1 (hidden)",
+      "0.0.11744712": "ramai H2 (hidden)",
+      "0.0.11744763": "ops",
+      "0.0.11744896": "beli vault (2-of-2)",
+      "0.0.11746025": "ramai disclosed account",
+      "0.0.11746034": "kopi disclosed account"
+    }
+  }
 }

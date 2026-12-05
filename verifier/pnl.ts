@@ -94,7 +94,53 @@ export async function fundingBefore(get: Get, account: string, before: string) {
 
 export type Evidence =
   | { type: 'E1'; payer: string; chain: Creation[] }
-  | { type: 'E2'; payer: string; from: string[]; share: number; before: string };
+  | { type: 'E2'; payer: string; from: string[]; share: number; before: string }
+  | { type: 'E3'; payer: string; from: string[]; tinybar: number; before: string }
+  | { type: 'OWNER'; payer: string };
+
+const WEEK = 7 * 86400;
+
+/**
+ * alih-2: the business's presumed owner, the account that created it or, failing that, first sent it
+ * HBAR paying its own fee (an x402 customer's payment is fee-paid by the facilitator, so it never
+ * qualifies). A hub (one that funded dozens of accounts, like a faucet) owns nothing.
+ */
+export async function presumedOwner(get: Get, business: string, to: string): Promise<string | null> {
+  const c = await creatorOf(get, business);
+  let owner = c?.creators.find((x) => x !== business) ?? null;
+  if (!owner) {
+    const info = await get(`/accounts/${business}?transactions=false`);
+    for await (const t of transactions(get, business, info.created_timestamp, to)) {
+      const d = debited(t, business);
+      if (d.length && payerOf(t.transaction_id) === d[0] && (t.transfers ?? []).some((x: any) => x.account === business && x.amount > 0)) { owner = d[0]; break; }
+      if (d.length) break; // the first inbound was someone else's x402 payment: no owner to presume
+    }
+  }
+  if (!owner) return null;
+  // ponytail: one page of the candidate's history decides "hub"; a busier owner reads as a hub.
+  const page = await get(`/transactions?account.id=${owner}&timestamp=gte:0&timestamp=lte:${to}&order=asc&limit=100&result=success`);
+  const funded = new Set((page.transactions ?? []).flatMap((t: any) => (t.transfers ?? []).filter((x: any) => x.amount > 0 && !isSystem(x.account) && !FACILITATORS.has(x.account) && x.account !== owner).map((x: any) => x.account)));
+  return funded.size >= 25 ? null : owner;
+}
+
+/** alih-2 E3, round trip: a related account sent the payer HBAR in the week before it first paid. */
+export async function roundTrip(get: Get, payer: string, related: Set<string>, firstPayment: string): Promise<Evidence | null> {
+  const before = String(Math.max(0, Math.floor(Number(firstPayment)) - WEEK));
+  const got = await inbound(get, payer, before, firstPayment);
+  const by: Record<string, number> = {};
+  for (const p of got) for (const [f, amt] of Object.entries(p.paidBy)) if (related.has(f)) by[f] = (by[f] ?? 0) + amt;
+  const from = Object.keys(by).sort();
+  return from.length ? { type: 'E3', payer, from, tinybar: from.reduce((a, k) => a + by[k], 0), before: firstPayment } : null;
+}
+
+/** Who the audited revenue really comes from: distinct payers, the largest one's share, HHI (0-10000). */
+export function concentration(byPayer: { payer: string; tinybar: number; status: string }[]) {
+  const per = new Map<string, number>();
+  for (const p of byPayer) if (p.status === 'arm-length') per.set(p.payer, (per.get(p.payer) ?? 0) + p.tinybar);
+  const total = [...per.values()].reduce((a, b) => a + b, 0);
+  const shares = [...per.values()].map((v) => v / (total || 1));
+  return { payers: per.size, topShare: shares.length ? Math.max(...shares) : 0, hhi: Math.round(shares.reduce((a, s) => a + (s * 100) ** 2, 0)) };
+}
 
 /**
  * Prove `payer` related to the set: by creator chain (E1, breadth-first over creators and creation
@@ -130,18 +176,32 @@ export type Audit = {
   evidence: Evidence[];
   /** Payers whose creator chain hit maxHops: neither proven nor counted as audited revenue. */
   unresolved: string[];
+  /** alih-2 only. */
+  method?: 'alih-2'; presumedOwner?: string | null; concentration?: ReturnType<typeof concentration>; transfersIn?: { count: number; tinybar: number };
 };
 
-export async function audit(get: Get, opts: { business: string; disclosed: string[]; from: string; to: string; maxHops?: number }): Promise<Audit> {
+/**
+ * alih-1 (default) is what the court's verdicts were computed with and must keep its hash.
+ * alih-2 adds the presumed owner to the related set, E3 round trips, and customer concentration.
+ */
+export async function audit(get: Get, opts: { business: string; disclosed: string[]; from: string; to: string; maxHops?: number; method?: 'alih-1' | 'alih-2' }): Promise<Audit> {
   const { business, from, to, maxHops = 6 } = opts;
+  const v2 = opts.method === 'alih-2';
   const disclosed = [...new Set(opts.disclosed)].sort();
   const related = new Set([business, ...disclosed]);
-  const pays = await inbound(get, business, from, to);
+  const owner = v2 ? await presumedOwner(get, business, to) : null;
+  if (owner) related.add(owner);
+  const all = await inbound(get, business, from, to);
+  // alih-2: a sale is an x402 settlement (its fee paid by a facilitator). A plain transfer in, like an
+  // owner's top-up, is not revenue at all; it is reported apart instead of being "proven" away.
+  const pays = v2 ? all.filter((p) => FACILITATORS.has(payerOf(p.tx))) : all;
+  const otherIn = all.filter((p) => !pays.includes(p));
   const first = new Map<string, string>();
   for (const p of pays) for (const f of p.froms) if (!first.has(f)) first.set(f, p.ts);
 
   // Prove until nothing changes: a wallet funded by an already-proven wallet is related too.
   const evidence = new Map<string, Evidence>();
+  if (owner && first.has(owner) && !disclosed.includes(owner)) evidence.set(owner, { type: 'OWNER', payer: owner });
   let hopLimited = new Set<string>();
   for (let changed = true; changed; ) {
     changed = false;
@@ -149,7 +209,8 @@ export async function audit(get: Get, opts: { business: string; disclosed: strin
     for (const payer of [...first.keys()].sort()) {
       if (related.has(payer)) continue;
       const r = await prove(get, payer, related, first.get(payer)!, maxHops);
-      if (r.evidence) { evidence.set(payer, r.evidence); related.add(payer); changed = true; }
+      const e = r.evidence ?? (v2 ? await roundTrip(get, payer, related, first.get(payer)!) : null);
+      if (e) { evidence.set(payer, e); related.add(payer); changed = true; }
       else if (r.hopLimit) hopLimited.add(payer);
     }
   }
@@ -173,6 +234,7 @@ export async function audit(get: Get, opts: { business: string; disclosed: strin
     gross: sum(() => true), claimed: sum((s) => s !== 'disclosed'), audited: sum((s) => s === 'arm-length'),
     byPayer, evidence: [...evidence.values()].sort((a, b) => a.payer.localeCompare(b.payer)),
     unresolved: [...hopLimited].filter((p) => !evidence.has(p)).sort(),
+    ...(v2 ? { method: 'alih-2' as const, presumedOwner: owner, concentration: concentration(byPayer), transfersIn: { count: otherIn.length, tinybar: otherIn.reduce((a, p) => a + p.tinybar, 0) } } : {}),
   };
 }
 

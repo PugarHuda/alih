@@ -5,6 +5,9 @@ import { parseAbi, namehash, type Hex } from 'viem';
 import H from '../deployments/hedera-testnet.json' with { type: 'json' };
 import S from '../deployments/sepolia.json' with { type: 'json' };
 import V from '../deployments/verdicts.json' with { type: 'json' };
+import { books, BUILDER } from './shared/books.ts';
+import M from '../deployments/bazaar-stats.json' with { type: 'json' };
+import P from '../deployments/provenue-ramai.json' with { type: 'json' };
 
 const h: any = H, s: any = S, v: any = V;
 const esc = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -35,7 +38,7 @@ export async function dashboard() {
   const sale = s.bridge?.find((x: any) => x.kind === 'transfer');
   const prune = s.bridge?.find((x: any) => x.kind === 'prune');
   const fb = Object.fromEntries((h.erc8004Feedback ?? []).map((f: any) => [f.biz, f]));
-  const biz = await Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live));
+  const [biz, own] = await Promise.all([Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live)), books().catch((e) => (console.error('books', e), null))]);
   const req = (s.bloxchain.requests ?? [])[0];
   const max = ramai.claimed;
   const bar = (n: number, cls: string) => `<span class="bar ${cls}" style="--w:${((n / max) * 100).toFixed(2)}%"></span>`;
@@ -104,7 +107,7 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 
 <h2>The businesses, read from ENS now</h2>
 <div class="scroll"><table><thead><tr><th>Name</th><th>Controlled by</th><th>Paid to (Hedera)</th><th>Disclosed accounts</th><th>Audited share</th></tr></thead><tbody>${rows}</tbody></table></div>
-<p class="caption">Audited share is the ERC-8004 reputation feedback audit.alih.eth posted on Hedera.</p>
+<p class="caption">Audited share is the ERC-8004 reputation feedback audit.alih.eth posted on Hedera. kopi's 100% is true by the method and still not outside money: its buyers were our own agents, which the chain cannot link (see our own books below).</p>
 
 <h2>How it got here</h2>
 <ol class="tl">${timeline.map((x) => `<li>${x.t ? `<time>${esc(when(x.t))}</time>` : ''}${esc(x.txt)} ${x.link ?? ''}</li>`).join('')}</ol>
@@ -112,6 +115,27 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 <h2>What the chain refused</h2>
 <p>Each of these was tried on Sepolia against ramai's name, and reverted. Even the human owner has to wait out the lock.</p>
 <ul class="no">${rejected}</ul>
+
+${own ? `<h2>Our own books, held to the same rule</h2>
+<p>Every line of alih's HCS ledger ${a(`https://hashscan.io/testnet/topic/${own.topic}`, own.topic)}, split by who was on the other side. ${Object.keys(BUILDER).length} accounts are declared as ours in <code>deployments/hedera-testnet.json</code>: payments among them are us paying ourselves.</p>
+<div class="scroll"><table><thead><tr><th></th><th>From or to outside agents</th><th>Between our own accounts</th></tr></thead><tbody>
+<tr><th scope="row">Revenue</th><td class="num">${hbar(own.revenue.outside)} HBAR</td><td class="num">${hbar(own.revenue.builder)} HBAR</td></tr>
+<tr><th scope="row">Costs</th><td class="num">${hbar(own.cost.outside)} HBAR${own.cost.outsidePayees.length ? ` <small>to ${own.cost.outsidePayees.map((x) => a(hashAcct(x), x)).join(', ')}</small>` : ''}</td><td class="num">${hbar(own.cost.builder)} HBAR</td></tr>
+</tbody></table></div>
+<p class="caption">${own.revenue.outside ? `Outside revenue comes from ${own.revenue.outsidePayers.length} account(s).` : 'No outside agent has paid alih yet. All of our revenue so far is our own demo traffic, and it is booked as such.'}</p>` : ''}
+
+<h2>The wider market, with no names</h2>
+<p>We ran the same verifier (alih-2) over every seller listed in the Blocky402 testnet bazaar, ours excluded, for x402 sales settled in HBAR from ${esc(when(M.from))} to ${esc(when(M.to))}. We publish totals only: no team is labelled without its consent.</p>
+<div class="scroll"><table><tbody>
+<tr><th scope="row">Sellers with sales</th><td class="num">${M.withSales} of ${M.sellers}</td></tr>
+<tr><th scope="row">Sales</th><td class="num">${M.sales}, ${hbar(M.gross)} HBAR</td></tr>
+<tr><th scope="row">Paid by accounts proven related to the seller (created by it, funded by it, or round-tripped)</th><td class="num">${hbar(M.proven)} HBAR (${(M.provenShare * 100).toFixed(1)}%), at ${M.sellersWithProof} of ${M.withSales} sellers</td></tr>
+<tr><th scope="row">Sellers with a single customer</th><td class="num">${M.singleCustomer} of ${M.withSales}</td></tr>
+</tbody></table></div>
+<p class="caption">A floor, not a ceiling: like our own agents, wallets created from the Hedera portal cannot be linked on chain.</p>
+
+<h2>A second opinion</h2>
+<p>We bought an independent audit of ramai from another team's auditor, audit.provenue.eth, over x402 (${a(hash(P.paidTx), 'payment')}). Its verdict: <b>${esc(P.report.report.result.verdict)}</b>, ${(P.report.report.result.verifiedShareBps / 100).toFixed(0)}% verified external revenue. It flags the same two hidden wallets. Its wider graph also counts the court contract and a SaucerSwap pool as related to ramai; alih treats contracts as counterparties, not owners.</p>
 
 ${req ? `<h2>Waiting for the owner</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}

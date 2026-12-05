@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { audit, replay, hashOf, isSystem, payerOf, canonical, type Get } from './pnl.ts';
+import { audit, replay, hashOf, isSystem, payerOf, canonical, concentration, type Get } from './pnl.ts';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/ramai.json', import.meta.url), 'utf8'));
 const deploy = JSON.parse(readFileSync(new URL('../deployments/hedera-testnet.json', import.meta.url), 'utf8'));
@@ -122,4 +122,49 @@ test('E2: money a related sender routed to a third party in the same transaction
   const get = fakeMirror({ [B]: '1', [P]: '10' }, [create(P, '0.0.2', '10', '0.0.2', 1), fund, pay([P], B, '20')]);
   const a = await audit(get, { business: B, disclosed: [R], ...WINDOW });
   assert.equal(a.audited, 0);
+});
+
+// alih-2: presumed owner, round trips, concentration. alih-1 above is unchanged (court verdicts).
+test('alih-2: the account that created the business is its presumed owner; its payments are not revenue', async () => {
+  const O = '0.0.7100';
+  const get = fakeMirror({ [B]: '5', [O]: '1', [X]: '1' }, [create(B, O, '5'), pay([O], B, '20'), pay([X], B, '21')]);
+  const v1 = await audit(get, { business: B, disclosed: [], ...WINDOW });
+  const v2 = await audit(get, { business: B, disclosed: [], ...WINDOW, method: 'alih-2' });
+  assert.equal(v1.audited, 20, 'alih-1 cannot see the owner');
+  assert.equal(v2.audited, 10);
+  assert.equal(v2.presumedOwner, O);
+  assert.equal(v2.evidence[0].type, 'OWNER');
+});
+
+test('alih-2: a sibling funded by the owner is proven through it', async () => {
+  const O = '0.0.7100', S = '0.0.7101';
+  const get = fakeMirror({ [B]: '5', [O]: '1', [S]: '6' }, [create(B, O, '5'), create(S, O, '6'), pay([S], B, '20')]);
+  assert.equal((await audit(get, { business: B, disclosed: [], ...WINDOW })).audited, 10);
+  assert.equal((await audit(get, { business: B, disclosed: [], ...WINDOW, method: 'alih-2' })).audited, 0);
+});
+
+test('alih-2 E3: money the business sent out and that comes back as a payment is not revenue', async () => {
+  const P = '0.0.7102';
+  // P was funded by an outsider (E2 fails), then got a small kick-back from B the day before paying.
+  const kick: Tx = { id: `${B}-15`, ts: '15', name: 'CRYPTOTRANSFER', transfers: [[B, -5], [P, 5]] };
+  const get = fakeMirror({ [B]: '1', [P]: '10', [X]: '1' }, [create(P, X, '10', X, 100), kick, pay([P], B, '20')]);
+  assert.equal((await audit(get, { business: B, disclosed: [], ...WINDOW })).audited, 10);
+  const v2 = await audit(get, { business: B, disclosed: [], ...WINDOW, method: 'alih-2' });
+  assert.equal(v2.audited, 0);
+  assert.equal(v2.evidence[0].type, 'E3');
+});
+
+test('alih-2: a hub (faucet-like creator) is nobody\'s owner', async () => {
+  const H = '0.0.7200';
+  const txs: Tx[] = [create(B, H, '5')];
+  for (let i = 0; i < 30; i++) txs.push(create(`0.0.${7300 + i}`, H, String(6 + i)));
+  txs.push(pay([H], B, '50'));
+  const v2 = await audit(fakeMirror({ [B]: '5', [H]: '1' }, txs), { business: B, disclosed: [], ...WINDOW, method: 'alih-2' });
+  assert.equal(v2.presumedOwner, null);
+  assert.equal(v2.audited, 10);
+});
+
+test('concentration: one payer is HHI 10000; two equal payers 5000', () => {
+  assert.deepEqual(concentration([{ payer: 'a', tinybar: 7, status: 'arm-length' }]), { payers: 1, topShare: 1, hhi: 10000 });
+  assert.equal(concentration([{ payer: 'a', tinybar: 5, status: 'arm-length' }, { payer: 'b', tinybar: 5, status: 'arm-length' }, { payer: 'c', tinybar: 99, status: 'proven-related' }]).hhi, 5000);
 });

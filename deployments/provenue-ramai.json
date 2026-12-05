@@ -1,0 +1,245 @@
+{
+ "url": "https://provenue-auditor.vercel.app/v1/audit/quick?account=0.0.10388560",
+ "paidTx": "0.0.7162784@1796480130.200091029",
+ "tinybar": "235410438",
+ "payTo": "0.0.11738099",
+ "at": "2026-12-05T14:15:39.852Z",
+ "report": {
+  "report": {
+   "type": "provenue.audit.report",
+   "v": 1,
+   "auditor": {
+    "name": "audit.provenue.eth",
+    "account": "0.0.11738099",
+    "signer": "0x731D6a2C5BcCc55F91987a3155d8e95f7f5925F9"
+   },
+   "subject": {
+    "account": "0.0.10388560",
+    "name": null,
+    "declaredOwned": []
+   },
+   "network": "hedera:testnet",
+   "window": {
+    "from": 1793888135,
+    "to": 1796480135
+   },
+   "tier": "quick",
+   "result": {
+    "subject": "0.0.10388560",
+    "window": {
+     "from": 1793888135,
+     "to": 1796480135
+    },
+    "totalRevenueUsdMicros": "131657",
+    "verifiedExternalRevenueUsdMicros": "0",
+    "verifiedShareBps": 0,
+    "authenticityScore": 0,
+    "verdict": "FAKE",
+    "payerCount": 5,
+    "paymentCount": 32,
+    "concentration": {
+     "hhiBps": 3901,
+     "topPayerShareBps": 4516
+    },
+    "relatedSet": [
+     "0.0.10388401",
+     "0.0.10388560",
+     "0.0.11685541",
+     "0.0.11744711",
+     "0.0.11744712",
+     "0.0.11744769",
+     "0.0.11746025"
+    ],
+    "undeclaredRelated": [
+     "0.0.10388401",
+     "0.0.11685541",
+     "0.0.11744711",
+     "0.0.11744712",
+     "0.0.11744769",
+     "0.0.11746025"
+    ],
+    "payers": [
+     {
+      "payer": "0.0.11744711",
+      "payments": 14,
+      "totalUsdMicros": "59458",
+      "flags": [
+       {
+        "code": "SELF_FUNDED",
+        "evidence": "payer 0.0.11744711 is in the subject's related set",
+        "path": [
+         "0.0.11744711"
+        ]
+       },
+       {
+        "code": "UNDECLARED_RELATED",
+        "evidence": "0.0.11744711 is related but not declared (ENSIP-28)",
+        "path": [
+         "0.0.11744711"
+        ]
+       },
+       {
+        "code": "CREATED_BY_RELATED",
+        "evidence": "0.0.11744711 was created by related account 0.0.10388560",
+        "path": [
+         "0.0.11744711",
+         "0.0.10388560"
+        ]
+       },
+       {
+        "code": "ROUND_TRIP",
+        "evidence": "subject sent 800000000 HBAR to 0.0.11744711 (0.0.10388560-1796470818-123089794) 14s before payment 0.0.7162784-1796470830-369928284",
+        "path": [
+         "0.0.10388560",
+         "0.0.11744711",
+         "0.0.11744711",
+         "0.0.10388560"
+        ]
+       },
+       {
+        "code": "FRESH_SINGLE_PURPOSE",
+        "evidence": "created 0h before its first payment; no other counterparties"
+       }
+      ],
+      "verified": false
+     },
+     {
+      "payer": "0.0.11744712",
+      "payments": 13,
+      "totalUsdMicros": "55211",
+      "flags": [
+       {
+        "code": "SELF_FUNDED",
+        "evidence": "payer 0.0.11744712 is in the subject's related set",
+        "path": [
+         "0.0.11744712"
+        ]
+       },
+       {
+        "code": "UNDECLARED_RELATED",
+        "evidence": "0.0.11744712 is related but not declared (ENSIP-28)",
+        "path": [
+         "0.0.11744712"
+        ]
+       },
+       {
+        "code": "CREATED_BY_RELATED",
+        "evidence": "0.0.11744712 was created by related account 0.0.11744711",
+        "path": [
+         "0.0.11744712",
+         "0.0.11744711"
+        ]
+       },
+       {
+        "code": "ROUND_TRIP",
+        "evidence": "subject sent 800000000 HBAR to 0.0.11744711 (0.0.10388560-1796470818-123089794) 16s before payment 0.0.7162784-1796470831-400238700",
+        "path": [
+         "0.0.10388560",
+         "0.0.11744711",
+         "0.0.11744712",
+         "0.0.10388560"
+        ]
+       },
+       {
+        "code": "FRESH_SINGLE_PURPOSE",
+        "evidence": "created 0h before its first payment; no other counterparties"
+       }
+      ],
+      "verified": false
+     },
+     {
+      "payer": "0.0.10388401",
+      "payments": 3,
+      "totalUsdMicros": "12741",
+      "flags": [
+       {
+        "code": "SELF_FUNDED",
+        "evidence": "payer 0.0.10388401 is in the subject's related set",
+        "path": [
+         "0.0.10388401"
+        ]
+       },
+       {
+        "code": "UNDECLARED_RELATED",
+        "evidence": "0.0.10388401 is related but not declared (ENSIP-28)",
+        "path": [
+         "0.0.10388401"
+        ]
+       }
+      ],
+      "verified": false
+     },
+     {
+      "payer": "0.0.11685553",
+      "payments": 1,
+      "totalUsdMicros": "4247",
+      "flags": [
+       {
+        "code": "SELF_FUNDED",
+        "evidence": "funding ancestry reaches related account 0.0.11744769 in 1 hop(s)",
+        "path": [
+         "0.0.11685553",
+         "0.0.11744769"
+        ]
+       },
+       {
+        "code": "UNDECLARED_RELATED",
+        "evidence": "0.0.11744769 is related but not declared (ENSIP-28)",
+        "path": [
+         "0.0.11685553",
+         "0.0.11744769"
+        ]
+       },
+       {
+        "code": "ROUND_TRIP",
+        "evidence": "subject sent 284043902 HBAR to 0.0.15057 (0.0.7314364-1796471226-925166648) 6219s before payment 0.0.7162784-1796477446-609303282",
+        "path": [
+         "0.0.10388560",
+         "0.0.15057",
+         "0.0.11685553",
+         "0.0.10388560"
+        ]
+       }
+      ],
+      "verified": false
+     },
+     {
+      "payer": "0.0.9283328",
+      "payments": 1,
+      "totalUsdMicros": "0",
+      "flags": [
+       {
+        "code": "ROUND_TRIP",
+        "evidence": "subject sent 284043902 HBAR to 0.0.15057 (0.0.7314364-1796471226-925166648) 0s before payment 0.0.7314364-1796471226-925166648",
+        "path": [
+         "0.0.10388560",
+         "0.0.15057",
+         "0.0.9283328",
+         "0.0.10388560"
+        ]
+       }
+      ],
+      "verified": false
+     }
+    ],
+    "configVersion": "prr-1.1.0"
+   },
+   "snapshotHash": "f6d13edec26552e1068fcbd236e9464725618172ca5b84a617cf32b5e1b90dd0",
+   "hbarPrice": {
+    "usdMicrosPerHbar": "42479",
+    "source": "mirror-node exchange rate"
+   },
+   "narrative": null,
+   "configVersion": "prr-1.1.0",
+   "createdAt": 1796480135
+  },
+  "reportHash": "0x013d18c454ae55632e7751783bd7513e5fb9e0820bb1aee828aee5c9e8ca9f3f",
+  "signature": "0xacd658e751e662175931277fe7b29c763272eb4c0bd191f75d99ebabf0ff8bd713df0af3374033157aa12138049eef83017a486b385c7fd8b0ab3a88281156bd1c",
+  "hcs": {
+   "topic": "0.0.11738151",
+   "sequence": 28,
+   "txId": "0.0.11738099-1796480133-936880441",
+   "hashscan": "https://hashscan.io/testnet/topic/0.0.11738151/message/28"
+  }
+ }
+}

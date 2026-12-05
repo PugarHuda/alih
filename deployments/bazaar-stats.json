@@ -1,0 +1,21 @@
+{
+  "method": "alih-2",
+  "scope": "x402 sales settled in HBAR on hedera:testnet, to sellers listed in the Blocky402 bazaar, builder accounts excluded",
+  "from": "1796317200",
+  "to": "1796480349",
+  "sellers": 19,
+  "failed": 0,
+  "withSales": 10,
+  "sales": 243,
+  "gross": 23800449863,
+  "proven": 1409672050,
+  "unresolved": 0,
+  "audited": 22390777813,
+  "sellersWithProof": 8,
+  "singleCustomer": 5,
+  "grossHbar": 238.00449863,
+  "provenHbar": 14.0967205,
+  "auditedHbar": 223.90777813,
+  "unresolvedHbar": 0,
+  "provenShare": 0.05922879853592455
+}
