@@ -29,6 +29,8 @@ const abi = parseAbi([
   'function deployProxy(address implementation, uint256 salt, bytes data) returns (address)',
   'function initialize((address account, uint256 roleBitmap)[] grants)',
   'function grantRootRoles(uint256 roleBitmap, address account) returns (bool)',
+  'function revokeRootRoles(uint256 roleBitmap, address account) returns (bool)',
+  'function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)',
   'function commit(bytes32 commitment)',
   'function makeCommitment(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, bytes32 referrer) pure returns (bytes32)',
   'function register(string label, address owner, bytes32 secret, address subregistry, address resolver, uint64 duration, address paymentToken, bytes32 referrer) returns (uint256)',
@@ -126,6 +128,13 @@ if (!d.handedOver) {
   if (d.alihEth.tokenId) await tx(ENS.ethRegistry, 'safeTransferFrom', [ops.address, HUMAN, BigInt(d.alihEth.tokenId), 1n, '0x']);
   await tx(d.userRegistry, 'grantRootRoles', [ALL_ROLES, HUMAN]);
   d.handedOver = { to: HUMAN, note: 'alih.eth token + UserRegistry root roles. Ops keeps AlihRegistry.admin (spawn only).' };
+  save();
+}
+// Ops gives up its own root roles on the subregistry; AlihRegistry keeps ROLE_REGISTRAR.
+if (!d.opsRevoked) {
+  await tx(d.userRegistry, 'revokeRootRoles', [ALL_ROLES, ops.address]);
+  if (await pub.readContract({ address: d.userRegistry, abi, functionName: 'hasRootRoles', args: [1n, ops.address] })) throw new Error('ops still holds root roles');
+  d.opsRevoked = true;
   save();
 }
 console.log(JSON.stringify(d, null, 2));

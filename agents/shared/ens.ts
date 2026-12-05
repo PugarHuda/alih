@@ -1,6 +1,7 @@
 // Live ENSv2 reads (Sepolia) through UniversalResolverV2. Nothing is cached: when a business changes
 // hands, the next read follows the name.
-import { createPublicClient, http, parseAbi, encodeFunctionData, decodeFunctionResult, namehash, toHex, verifyTypedData, getAddress, type Hex } from 'viem';
+import { readFileSync } from 'node:fs';
+import { createPublicClient, http, parseAbi, encodeFunctionData, decodeFunctionResult, namehash, toHex, getAddress, zeroAddress, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { packetToBytes } from 'viem/ens';
 
@@ -23,6 +24,7 @@ const abi = parseAbi([
   'function resolve(bytes name, bytes data) view returns (bytes, address)',
   'function text(bytes32 node, string key) view returns (string)',
   'function data(bytes32 node, string key) view returns (bytes)',
+  'function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)',
 ]);
 
 /** ERC-7930 interoperable address, EVM chain: version 1, chain type 0000, chain ref, 20-byte address. */
@@ -42,9 +44,21 @@ export function from7930(v: Hex): { chainId: number; address: Hex } {
   return { chainId, address: getAddress('0x' + b.slice(off + 2, off + 42)) };
 }
 
+const REGISTRY = JSON.parse(readFileSync(new URL('../../deployments/sepolia.json', import.meta.url), 'utf8')).alihRegistry as Hex;
+async function resolverOf(name: string) {
+  const [, , resolver] = await sep.readContract({ address: REGISTRY, abi, functionName: 'businessOf', args: [namehash(name)] });
+  if (resolver === zeroAddress) throw new Error(`${name} is not an alih business`);
+  return resolver;
+}
+
 async function record(name: string, fn: 'text' | 'data', key: string) {
   const call = encodeFunctionData({ abi, functionName: fn, args: [namehash(name), key] });
-  const [out] = await sep.readContract({ address: ENS.universalResolver, abi, functionName: 'resolve', args: [toHex(packetToBytes(name)), call] });
+  const [[out, resolver], pinned] = await Promise.all([
+    sep.readContract({ address: ENS.universalResolver, abi, functionName: 'resolve', args: [toHex(packetToBytes(name)), call] }),
+    resolverOf(name),
+  ]);
+  // Only the resolver AlihRegistry deployed for this business may answer; a swapped resolver is refused.
+  if (resolver.toLowerCase() !== pinned.toLowerCase()) throw new Error(`${name} resolves through ${resolver}, not its AlihRegistry resolver ${pinned}`);
   return decodeFunctionResult({ abi, functionName: fn, data: out }) as any;
 }
 export const textOf = (name: string, key: string): Promise<string> => record(name, 'text', key);
@@ -67,27 +81,12 @@ export async function payTo(name: string) {
 }
 
 /**
- * ENSIP-28 accounts[296]: the accounts the name says it operates on Hedera testnet. Only entries
- * whose proof verifies (the account's own unexpired EIP-712 consent) count.
+ * ENSIP-28 accounts[296]: every account the name lists counts as related, proof or not. A listing
+ * only ever lowers audited revenue, so dropping one whose proof lapsed would fail open.
  */
 export async function disclosed(name: string) {
   const list = await dataOf(name, 'accounts[296]');
   const out: string[] = [];
-  for (let i = 2; i + 64 <= list.length; i += 64) {
-    const account = getAddress('0x' + list.slice(i + 24, i + 64));
-    const proof = await dataOf(name, `accounts[296][${account.toLowerCase()}]`);
-    if (proof.length < 2 + 64 * 3) continue;
-    const expiresAt = BigInt('0x' + proof.slice(2, 66));
-    const sigLen = Number(BigInt('0x' + proof.slice(130, 194)));
-    const sig = ('0x' + proof.slice(194, 194 + sigLen * 2)) as Hex;
-    if (expiresAt * 1000n < BigInt(Date.now())) continue;
-    const ok = await verifyTypedData({
-      address: account, signature: sig, primaryType: 'Consent',
-      domain: { name: 'ENS Name Owned Accounts', version: '1', chainId: 11155111 },
-      types: { Consent: [{ name: 'node', type: 'bytes32' }, { name: 'accountChainId', type: 'uint256' }, { name: 'account', type: 'address' }, { name: 'expiresAt', type: 'uint256' }] },
-      message: { node: namehash(name), accountChainId: 296n, account, expiresAt },
-    });
-    if (ok) out.push(await hederaAccount(account));
-  }
+  for (let i = 2; i + 64 <= list.length; i += 64) out.push(await hederaAccount(getAddress('0x' + list.slice(i + 24, i + 64))));
   return out;
 }

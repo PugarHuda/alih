@@ -71,5 +71,6 @@
   "handedOver": {
     "to": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
     "note": "alih.eth token + UserRegistry root roles. Ops keeps AlihRegistry.admin (spawn only)."
-  }
+  },
+  "opsRevoked": true
 }

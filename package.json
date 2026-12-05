@@ -6,6 +6,8 @@
     "test": "node --test verifier/*.test.ts && cd contracts && forge test"
   },
   "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
     "@hashgraph/hedera-agent-kit": "4.2.0",
     "@hiero-ledger/sdk": "^2.91.0",
     "@x402/core": "2.33.0",
