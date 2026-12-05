@@ -66,7 +66,8 @@
         "tx": "0xec8aceed58608fbef45d4b429d451ee057f0bf40b70023c532c1d381556a655a",
         "releaseTime": 1796563008
       }
-    ]
+    ],
+    "audit": "0x11e2041c121C17C8dA15e67E0DF9e38a4B5E9bcB"
   },
   "businesses": {
     "kopi": {

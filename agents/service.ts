@@ -17,6 +17,8 @@ import { paidFetch, logCost } from './shared/pay.ts';
 import { books, counterparty } from './shared/books.ts';
 import { payTo, disclosed } from './shared/ens.ts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
+import { SOURCE as VERIFIER_JS } from '../verifier/pnl.browser.ts';
+import { verifyPage } from './verify-page.ts';
 
 const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blocky402.com';
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
@@ -143,10 +145,14 @@ app.get('/.well-known/agent.json', (_req, res) => res.json({
     { id: 'audit', method: 'GET', path: '/audit/v1/pnl?account=0.0.N|name=<ens>&days=1-7', price: '0.05 HBAR', payment: 'x402 exact', seller: 'audit.alih.eth' },
     ...BUSINESSES.map((b) => ({ id: `${b}.brief`, method: 'GET', path: `/${b}/v1/brief`, price: '0.1 HBAR', payment: 'x402 exact', seller: `${b}.alih.eth` })),
     { id: 'books', method: 'GET', path: '/books', price: 'free' },
+    { id: 'verify', method: 'GET', path: '/verify', price: 'free (runs the verifier in your browser)' },
     { id: 'audit.try', method: 'GET', path: `/audit/try?biz=${BUSINESSES.join('|')}`, price: 'free (our own businesses, cached 10 min)' },
   ],
   topics: TOPICS ?? null, repo: 'https://github.com/PugarHuda/alih',
 }));
+// Free: re-run a signed verdict in your own browser, against the mirror node, with the verifier's own source.
+app.get('/verify', (_req, res) => res.type('html').send(verifyPage()));
+app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
 app.get('/books', async (_req, res) => res.json(await books()));
 for (const biz of BUSINESSES) app.get(`/${biz}/.well-known/ucp`, (_req, res) => res.json(ucp(biz)));

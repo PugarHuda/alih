@@ -23,7 +23,7 @@ const ops = privateKeyToAccount(process.env.OPS_PRIVATE_KEY as Hex);
 const pub = createPublicClient({ chain: sepolia, transport: http(SEPOLIA_RPC) }) as any;
 const wallet = createWalletClient({ account: ops, chain: sepolia, transport: http(SEPOLIA_RPC) });
 
-const ACCOUNTS: Record<string, { index: number; role: Role }> = { kopi: { index: 0, role: 'KOPI' }, ramai: { index: 1, role: 'RAMAI' }, beli: { index: 2, role: 'BELI' } };
+const ACCOUNTS: Record<string, { index: number; role: Role }> = { kopi: { index: 0, role: 'KOPI' }, ramai: { index: 1, role: 'RAMAI' }, beli: { index: 2, role: 'BELI' }, audit: { index: 3, role: 'AUDIT' } };
 const STEPS = ['mint', 'guard', 'role'] as const;
 const accountOf = (biz: string) => load().bloxchain[biz] as Hex;
 const stateOf = (biz: string) => (load().bloxchain.setup ??= {})[biz] ?? {};

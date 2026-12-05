@@ -43,6 +43,8 @@ Live: **https://alih-sooty.vercel.app** (dashboard in a browser; JSON for agents
 4. A proven overclaim slashes the bond to the auditor, refunds the buyer, and deletes the scheduled settlement. Otherwise `settle()` runs by itself through HIP-1215 when the window closes.
 5. The same 2-of-3 reviewer quorum carries the Hedera outcome to Sepolia: `transferController` (the buyer's Bloxchain account, the buyer's agent and payTo, the seller's disclosures cleared) or `prune`.
 
+**Don't trust us: [re-run a verdict in your browser](https://alih-sooty.vercel.app/verify).** The page loads the verifier's own source (`verifier/pnl.ts` with its types stripped; a test checks the two hash identically) and reads the Hedera mirror node straight from your browser. It reproduces the hash two reviewers signed for ramai's slashing, and for kopi's earn-out.
+
 ## Proof, per prize
 
 ### Hedera: Most Profitable Agent / Smartest DeFi Agent
@@ -89,7 +91,7 @@ Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4F
 
 ```bash
 pnpm install
-npm test                                   # verifier + README numbers (19), every README link checked on chain (3; OFFLINE=1 skips), Foundry (6 Hedera v1 + 8 Hedera v2 + 5 Sepolia fork)
+npm test                                   # verifier + README numbers (21), every README link checked on chain (3; OFFLINE=1 skips), Foundry (6 Hedera v1 + 8 Hedera v2 + 5 Sepolia fork)
 node agents/service.ts                     # x402 businesses on :4021 (also deployed: server.ts on Vercel)
 node agents/audit.ts run ramai             # audited P&L from the mirror node
 node agents/beli.ts value kopi             # audited valuation; `bid kopi` goes through the Agent Kit policy
@@ -99,6 +101,7 @@ node scripts/blox-fork-check.ts            # full Bloxchain rehearsal on an anvi
 node scripts/earnout-demo.ts               # AlihMarket2: price-share bond, holdback, earn-out verdict (resumable)
 node scripts/eas-attest.ts                 # attest every verdict on Sepolia EAS
 curl "https://alih-sooty.vercel.app/audit/try?biz=ramai"   # the paid audit, free for our own businesses
+open https://alih-sooty.vercel.app/verify  # re-run a signed verdict in your browser (scripts/build-browser-verifier.ts)
 ```
 
 Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file mode, never committed). Deployments: `deployments/hedera-testnet.json`, `deployments/sepolia.json`.

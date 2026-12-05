@@ -3,6 +3,7 @@
 // node and signs only what it checked; ops submits once two of three have signed.
 //   node agents/bridge.ts transfer <biz>     (signers: AUDIT + REVIEWER2)
 //   node agents/bridge.ts prune <biz>
+//   node agents/bridge.ts transfer2 <biz>    (AlihMarket2: after the earn-out has closed)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, http, parseAbi, keccak256, encodeAbiParameters, decodeAbiParameters, toEventSelector, getAddress, encodeFunctionData, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
@@ -48,6 +49,22 @@ async function settled(biz: string) {
   return { listing, seller: getAddress(seller), buyer: getAddress(buyer), price, hederaTx: l.transaction_hash as Hex, at: l.timestamp, outcome: outcomeId('Settled', MARKET, listing, l.transaction_hash) };
 }
 
+const H2 = JSON.parse(readFileSync(new URL('../deployments/hedera-testnet.json', import.meta.url), 'utf8')).v2;
+
+/** The last sale of <biz> on AlihMarket2 whose earn-out has closed. The seller runs the business through
+ *  the earn-out (its revenue is what is being measured); the name moves once the holdback is decided. */
+async function settled2(biz: string) {
+  const M = H2.AlihMarket2 as Hex;
+  const l = (await logs(M, 'Settled(uint256 indexed listing, bytes32 indexed biz, address seller, address buyer, uint256 paid, uint256 holdback)')).filter((x) => x.topics[2] === bizNode(biz)).at(-1);
+  if (!l) throw new Error(`${biz}: no settled sale on AlihMarket2`);
+  const [seller, buyer, paid, holdback] = decodeAbiParameters([{ type: 'address' }, { type: 'address' }, { type: 'uint256' }, { type: 'uint256' }], l.data);
+  const listing = BigInt(l.topics[1]);
+  const closed = (await logs(M, 'EarnoutResolved(uint256 indexed listing, uint256 auditedTinybar, bytes32 verdictHash, uint256 toSeller, uint256 toBuyer, bool byDefault)')).find((x) => BigInt(x.topics[1]) === listing);
+  if (holdback > 0n && !closed) throw new Error(`${biz}: listing ${listing} is still in its earn-out`);
+  return { listing, seller: getAddress(seller), buyer: getAddress(buyer), price: paid + holdback, hederaTx: (closed ?? l).transaction_hash as Hex, at: (closed ?? l).timestamp,
+    outcome: outcomeId('EarnoutResolved', M, listing, (closed ?? l).transaction_hash) };
+}
+
 /** The last PROVEN challenge against <biz> on AlihCourt. */
 async function proven(biz: string) {
   const l = (await logs(COURT, 'Resolved(uint256 indexed id, bytes32 indexed biz, bool proven, uint256 paid, address to)')).filter((x) => x.topics[2] === bizNode(biz))
@@ -66,12 +83,12 @@ function buyerParty(buyer: Hex) {
 
 const signAs = (reviewer: string, digest: Hex) => privateKeyToAccount(pk(reviewer)).signMessage({ message: { raw: digest } });
 
-async function run(kind: 'transfer' | 'prune', biz: string) {
+async function run(kind: 'transfer' | 'transfer2' | 'prune', biz: string) {
   const node = bizNode(biz);
   const reviewers = ['AUDIT', 'REVIEWER2'];
   let call: { fn: string; args: any[] }, record: any;
-  if (kind === 'transfer') {
-    const s = await settled(biz);
+  if (kind === 'transfer' || kind === 'transfer2') {
+    const s = kind === 'transfer' ? await settled(biz) : await settled2(biz);
     // Only the CURRENT holder's sale moves the name: a seller that already sold cannot sell it again.
     const [, agentNow] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node] });
     if (getAddress(agentNow) !== s.seller) throw new Error(`seller ${s.seller} is not ${biz}'s current agent ${agentNow}`);
@@ -102,7 +119,7 @@ async function run(kind: 'transfer' | 'prune', biz: string) {
   if (rx.status !== 'success') throw new Error(`${call.fn} reverted: ${hash}`);
   record.sepoliaTx = hash;
   const [controller, agentAddr, , accounts, pruned] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node] });
-  record.after = { controller, agent: agentAddr, accounts, pruned, payTo: kind === 'transfer' ? await payTo(`${biz}.alih.eth`).catch(() => null) : undefined };
+  record.after = { controller, agent: agentAddr, accounts, pruned, payTo: kind !== 'prune' ? await payTo(`${biz}.alih.eth`).catch(() => null) : undefined };
   const n = JSON.parse(readFileSync(OUT, 'utf8'));
   (n.bridge ??= []).push(record);
   writeFileSync(OUT, JSON.stringify(n, null, 2) + '\n');
@@ -111,6 +128,6 @@ async function run(kind: 'transfer' | 'prune', biz: string) {
 }
 
 const [kind, biz] = process.argv.slice(2);
-if (kind !== 'transfer' && kind !== 'prune') throw new Error('usage: transfer <biz> | prune <biz>');
+if (kind !== 'transfer' && kind !== 'transfer2' && kind !== 'prune') throw new Error('usage: transfer <biz> | transfer2 <biz> | prune <biz>');
 await run(kind, biz);
 process.exit(0);

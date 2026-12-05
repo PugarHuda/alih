@@ -1,0 +1,90 @@
+// /verify: re-run a verdict in the reader's own browser. The page loads the verifier (verifier/pnl.ts, types
+// stripped: /verify/pnl.js) and reads the Hedera mirror node directly; alih's server is not in the loop.
+import H from '../deployments/hedera-testnet.json' with { type: 'json' };
+import V from '../deployments/verdicts.json' with { type: 'json' };
+import { BUILDER } from './shared/books.ts';
+
+const court = (V as any)['0'];
+const e = (H as any).v2?.demo?.verdict;
+export const PRESETS = [
+  { id: 'ramai', label: "ramai's court verdict (challenge 0, proven)", opts: { business: court.audit.business, disclosed: [], from: court.window.from, to: court.window.to }, expect: court.verdictHash,
+    signed: 'signed by two of three reviewers on AlihCourt' },
+  ...(e ? [{ id: 'kopi-earnout', label: "kopi's earn-out verdict (AlihMarket2)", opts: { business: e.business, disclosed: Object.keys(BUILDER).filter((x) => x !== e.business), from: e.from, to: e.to, method: 'alih-2' }, expect: e.verdictHash,
+    signed: 'signed by two of three reviewers on AlihMarket2' }] : []),
+];
+
+export const verifyPage = () => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>alih: check a verdict yourself</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%276%27 fill=%27%23B7791F%27/%3E%3Crect y=%2710%27 width=%275%27 height=%276%27 fill=%27%231F7A6D%27/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EEF1F4;--ink:#1B2733;--real:#1F7A6D;--claim:#B7791F;--slate:#6B7785;--link:#2B4FD8;--rule:#CDD4DC;--bad:#B3261E}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Public Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:0 auto;padding:56px 24px 80px}a{color:var(--link)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0 0 20px}
+h2{font-size:20px;font-weight:800;margin:40px 0 12px}p{max-width:68ch}
+fieldset{border:1px solid var(--rule);padding:16px 18px;margin:24px 0}legend{font-weight:600;padding:0 6px}
+label{display:block;margin:6px 0}input[type=text],input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--rule);background:#fff;width:12em}
+button{font:inherit;font-weight:600;padding:9px 16px;border:0;background:var(--ink);color:var(--paper);cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}td.num{text-align:right}
+.verdict{font-size:22px;font-weight:800;margin:20px 0 6px}.ok{color:var(--real)}.no{color:var(--bad)}
+code,.hash{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
+#log{color:var(--slate);font-size:14px;min-height:1.5em}
+</style>
+<main>
+<p><a href="/">← alih</a></p>
+<h1>Check a verdict yourself</h1>
+<p>This page downloads alih's verifier (<a href="/verify/pnl.js">the same code</a> the reviewers run, with its types stripped) and reads the Hedera mirror node directly from your browser. Nothing goes through our server. If the hash it computes equals the hash the reviewers signed on chain, the verdict says exactly what the public record says.</p>
+
+<form id="f">
+<fieldset><legend>A signed verdict</legend>
+${PRESETS.map((p, i) => `<label><input type="radio" name="preset" value="${p.id}"${i ? '' : ' checked'}> ${p.label}</label>`).join('')}
+<label><input type="radio" name="preset" value="custom"> Any Hedera account, alih-2:
+ <input type="text" id="acct" placeholder="0.0.12345" pattern="0\\.0\\.\\d+" aria-label="Hedera account"> over the last <input type="number" id="days" value="7" min="1" max="7" aria-label="days"> days</label>
+</fieldset>
+<button id="go">Run the verifier in my browser</button>
+</form>
+<p id="log" role="status" aria-live="polite"></p>
+<div id="out"></div>
+
+<script type="module">
+import { audit, mirror, hashOf } from '/verify/pnl.js';
+const PRESETS = ${JSON.stringify(PRESETS)};
+const $ = (id) => document.getElementById(id);
+const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const hbar = (t) => (t / 1e8).toLocaleString('en', { maximumFractionDigits: 4 });
+const acct = (a) => '<a href="https://hashscan.io/testnet/account/' + esc(a) + '" target="_blank" rel="noopener">' + esc(a) + '</a>';
+$('f').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const choice = new FormData($('f')).get('preset');
+  let p = PRESETS.find((x) => x.id === choice);
+  if (choice === 'custom') {
+    const a = $('acct').value.trim();
+    if (!/^0\\.0\\.\\d+$/.test(a)) { $('log').textContent = 'Enter a Hedera account like 0.0.12345.'; $('acct').focus(); return; }
+    const to = Math.floor(Date.now() / 1000), days = Math.min(7, Math.max(1, Number($('days').value) || 7));
+    p = { label: a, opts: { business: a, disclosed: [], from: String(to - days * 86400), to: String(to), method: 'alih-2' } };
+  }
+  $('go').disabled = true; $('out').innerHTML = '';
+  let reads = 0; const base = mirror();
+  const get = (path) => { reads++; $('log').textContent = 'Reading the mirror node: ' + reads + ' requests'; return base(path); };
+  const t0 = performance.now();
+  try {
+    const a = await audit(get, p.opts);
+    const h = hashOf(a), secs = ((performance.now() - t0) / 1000).toFixed(1);
+    $('log').textContent = reads + ' mirror-node requests in ' + secs + ' s, all from this browser.';
+    const match = p.expect ? (h === p.expect
+      ? '<p class="verdict ok">Same hash as the one ' + esc(p.signed) + '.</p>'
+      : '<p class="verdict no">Different hash from the one ' + esc(p.signed) + '.</p>') : '';
+    $('out').innerHTML = match +
+      '<p>Claimed <b>' + hbar(a.claimed) + ' HBAR</b> from ' + a.payments + ' payments to ' + acct(a.business) + '; audited <b>' + hbar(a.audited) + ' HBAR</b> (' + esc(a.method ?? 'alih-1') + ').</p>' +
+      '<p>Computed <span class="hash">' + h + '</span>' + (p.expect ? '<br>Signed&nbsp;&nbsp; <span class="hash">' + esc(p.expect) + '</span>' : '') + '</p>' +
+      '<h2>Who paid</h2><table><thead><tr><th>Payer</th><th>Payments</th><th class="num">HBAR</th><th>Status</th></tr></thead><tbody>' +
+      a.byPayer.map((x) => '<tr><td>' + acct(x.payer) + '</td><td>' + x.count + '</td><td class="num">' + hbar(x.tinybar) + '</td><td>' + esc(x.status) + '</td></tr>').join('') + '</tbody></table>' +
+      (a.evidence.length ? '<h2>Evidence</h2><ul>' + a.evidence.map((ev) => '<li>' + esc(ev.type) + ': ' + acct(ev.payer) + (ev.chain ? ' created by ' + ev.chain.map((c) => acct(c.creator)).join(' ← ') : '') + (ev.from ? ' funded by ' + ev.from.map(acct).join(', ') : '') + '</li>').join('') + '</ul>' : '');
+  } catch (err) {
+    $('log').textContent = 'The verifier stopped: ' + (err?.message ?? err) + '. The mirror node may be rate-limiting; try again in a minute.';
+  } finally { $('go').disabled = false; }
+});
+</script>
+</main></html>`;
