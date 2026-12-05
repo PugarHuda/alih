@@ -47,6 +47,7 @@ const LISTED = keccak256(toHex('Listed(uint256,bytes32,address,uint256)'));
 /** Sepolia block at or after unix time `t` (binary search). */
 async function blockAt(t: number) {
   let hi = await sep.getBlockNumber(), lo = hi - 200_000n;
+  if (Number((await sep.getBlock({ blockNumber: lo })).timestamp) >= t) throw new Error('listing older than the search range');
   while (lo < hi) {
     const mid = (lo + hi) / 2n;
     if (Number((await sep.getBlock({ blockNumber: mid })).timestamp) < t) lo = mid + 1n; else hi = mid;
@@ -60,7 +61,8 @@ export async function changedSinceListing(biz: string) {
   const node = bizNode(biz);
   if (!(await read(MARKET, marketAbi, 'activeListing', [node]))) return { listedAt: null, changes: [] };
   const logs = (await (await fetch(`${MIRROR}/contracts/${MARKET}/results/logs?topic0=${LISTED}&topic2=${node}&timestamp=gte:${SINCE}&timestamp=lte:${Math.floor(Date.now() / 1000)}&order=desc&limit=1`)).json()).logs ?? [];
-  if (!logs.length) return { listedAt: null, changes: [] };
+  // Listed now but no Listed event found: fail closed rather than skip the check.
+  if (!logs.length) throw new Error(`listing lock: ${biz} is listed but its Listed event was not found`);
   const listedAt = Math.floor(Number(logs[0].timestamp));
   const events = ['event Undisclosed(bytes32 indexed node, address indexed account)', 'event PayToSet(bytes32 indexed node, bytes preference)',
     'event Spawned(string label, bytes32 indexed node, address resolver, address controller, address agent)',
