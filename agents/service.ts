@@ -63,7 +63,7 @@ app.use((req, res, next) => {
 app.use(paymentMiddleware(routes as any, server));
 // Free: what is for sale here and where each business is paid, read live from ENS.
 app.get('/', async (_req, res) => {
-  const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => `unresolved: ${e.message}`) })));
+  const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => { console.error('payTo', biz, e); return null; }) })));
   res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, repo: 'https://github.com/PugarHuda/alih' });
 });
 for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (_req, res) => res.json({ business: `${biz}.alih.eth`, ...(await brief()) }));
