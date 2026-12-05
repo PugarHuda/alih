@@ -87,7 +87,7 @@ Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4F
 
 ```bash
 pnpm install
-npm test                                   # verifier + README (13) + Foundry (6 Hedera + 5 Sepolia fork)
+npm test                                   # verifier + README numbers (13), every README link checked on chain (3; OFFLINE=1 skips), Foundry (6 Hedera + 5 Sepolia fork)
 node agents/service.ts                     # x402 businesses on :4021 (also deployed: server.ts on Vercel)
 node agents/audit.ts run ramai             # audited P&L from the mirror node
 node agents/beli.ts value kopi             # audited valuation; `bid kopi` goes through the Agent Kit policy

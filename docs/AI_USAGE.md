@@ -18,6 +18,8 @@ Code was written with Claude Code (Claude Opus 5.5) working from `PLAN.md`, in s
 | `agents/shared/blox.ts`, `agents/owner.ts` | yes | Bloxchain flow adapted from the SDK's `provision-account.ts`; every owner action is signed by the human in Rabby |
 | `agents/bridge.ts`, `agents/dashboard.ts`, `server.ts` | yes | quorum bridge (hardened after review: current-holder and filing-time checks), Vercel deploy, dashboard |
 | README, SUBMISSION, FEEDBACK-bloxchain | yes | drafted by AI from the build log; numbers are checked by `verifier/readme.test.ts` |
+| `/audit/v1/pnl`, oracle7 input in `agents/service.ts` | yes | paid audit route and the bought input (deadline, read budget and one-purchase-per-window added after automated security review) |
+| `verifier/readme.chain.test.ts`, `docs/VIDEO.md`, `docs/logo.svg` | yes | every README link checked on chain; shot list and narration draft (narrated by the builder's own voice); logo |
 
 Changes from the plan made during the build, and why:
 - Pyth Hermes needs a paid key since 26 Aug 2026 (401 on every call). The brief and all pricing use
@@ -29,3 +31,6 @@ Changes from the plan made during the build, and why:
   accounts, signing their guard and role batches, and approving time-locked requests.
 - Sepolia's gas repricing (Glamsterdam) required estimating every limit against the live chain; a
   probe account owned by the ops key measured the real cost before the human was asked to sign.
+- The directory of other teams' agents was not built: no team opted in, and the plan forbids labelling
+  anyone without consent. Instead the auditor is sold to anyone in the x402 bazaar, and kopi buys an
+  input from another team's agent.

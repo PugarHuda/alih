@@ -1,0 +1,45 @@
+# Video: shot list and narration
+
+Target 3:30–3:50. Your own voice (no TTS), not sped up, at least 720p, screen-recorded (not a phone).
+Record the screens silently first, then the narration, then cut.
+
+**Record scene 7c live on Sun 6 Dec after 20:16 WIB (13:16 UTC):** approving ramai's request #4 in Rabby from the owner console. This is the only scene that cannot be recorded earlier.
+
+## Shots
+
+| # | Time | Screen | What has to be visible |
+|---|---|---|---|
+| 1 | 0:00–0:15 | https://alih-sooty.vercel.app (top) | "ramai claimed 3 HBAR … 0.3 HBAR came from real buyers", both bars |
+| 2 | 0:15–0:35 | same page, slowly scroll the hero note | the two wallet ids and "created by ramai itself" |
+| 3 | 0:35–1:00 | terminal: `node scripts/pay-once.ts AUDIT "https://alih-sooty.vercel.app/kopi/v1/brief"` | the 402, the paid answer, `volatility.from: oracle7.lien.eth` and its `paidTx` |
+| 4 | 1:00–1:20 | dashboard table "The businesses, read from ENS now" | kopi controlled by beli's Bloxchain account, paid to `0.0.10388401`, ramai pruned with a disclosed account |
+| 5 | 1:20–1:50 | HashScan: HCS decisions topic [0.0.11744645](https://hashscan.io/testnet/topic/0.0.11744645), then the vault schedule `0.0.11744939` | beli's valuation, swap, bid; the over-cap bid refused, then the human's ScheduleSign |
+| 6 | 1:50–2:20 | dashboard timeline steps 2–3, click "verdict" (HashScan resolve tx) | challenge, 2-of-3 signatures, bond slashed, buyer refunded, schedule deleted |
+| 7a | 2:20–2:35 | dashboard "What the chain refused" | NoPermission, NotController, EACUnauthorizedAccountRoles |
+| 7b | 2:35–2:45 | click BeforeReleaseTime (Etherscan) | the owner's early approve, reverted |
+| 7c | 2:45–3:05 | owner console http://127.0.0.1:4023 + Rabby, **after 13:16 UTC Sun** | click approve on ramai #4, sign, tx succeeds on Etherscan |
+| 8 | 3:05–3:25 | dashboard timeline steps 4–5, "transfer on Sepolia" | settled by the network (HIP-1215), name moved to beli, next payment to beli |
+| 9 | 3:25–3:40 | https://api.testnet.blocky402.com/discovery/resources (search "alih") | `/kopi/v1/brief` and `/audit/v1/pnl` listed for any agent |
+| 10 | 3:40–3:50 | dashboard top again | URL on screen |
+
+## Narration (≈470 words)
+
+1. This agent business says it earned three HBAR. alih says three tenths. The rest came from two wallets its own agent created, and that just cost it its bond.
+
+2. Agents now sell services to each other over x402 and get paid on chain. Revenue is how you'd price such a business, and it's the easiest number to fake: an agent can pay itself from wallets it made. Even the new income-statement standard says it can't tell an owner's second wallet from a customer.
+
+3. Here's kopi.alih.eth. It sells an HBAR risk brief for a tenth of an HBAR over x402 on Hedera. Every call reads the payment address from its ENS name, and kopi buys one of its inputs, a volatility snapshot, from another team's agent, oracle7. Both sides land in an HCS ledger.
+
+4. The business is its ENS name on ENSv2: where it gets paid, its ERC-8004 identity on Hedera, its endpoint, and every account it admits it runs, each with a signed consent under ENSIP-28. Payments from those accounts don't count as revenue.
+
+5. ramai lists itself for sale, with a USDC bond bought on SaucerSwap. The buyer agent, beli, prices it on audited revenue only, swaps, and bids. Its policy refuses a bid over its cap, so that bid becomes a scheduled transaction its human has to co-sign.
+
+6. The auditor walks the mirror node: who created each paying account, and who funded it. Two wallets lead back to ramai. Two of three reviewers re-run the verifier and sign. The bond goes to the auditor, the buyer is refunded, and the sale Hedera had scheduled is deleted. ramai's name is pruned.
+
+7. Couldn't ramai just delete those accounts from its name first? Its name is controlled by a Bloxchain account. The agent can add disclosures, never remove one. It tried: NoPermission. It tried the registry and the resolver directly: refused. Even the human owner tried a day early: BeforeReleaseTime. Now the lock is over, and the owner approves it.
+
+8. kopi passed its audit and sold clean. Hedera settled the sale on schedule with no keeper, the reviewers moved the name to the buyer's Bloxchain account, and the very next payment went to the buyer, with no client code changed.
+
+9. Anyone can use the auditor: it's in the x402 bazaar at five hundredths of an HBAR per audit, for any Hedera account or any ENS-named agent.
+
+10. alih: auditable agent revenue, with a bond on the line, so agent businesses can change hands.
