@@ -6,15 +6,17 @@
 //   node agents/beli.ts bid <biz>
 import { privateKeyToAccount } from 'viem/accounts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
-import { checkedPrice, swapHbarForUsdc } from './shared/saucer.ts';
-import { MARKET, marketAbi, bizNode, send, read, usdcBalance, approveUsdc, pk } from './shared/alih.ts';
+import { checkedPrice } from './shared/saucer.ts';
+import { usdcBalance, pk } from './shared/alih.ts';
+import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
+import { proposeTopUp } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
 
 export const POLICY = {
   multiple: 3,               // price = audited revenue in the window x 3
-  maxBidUsdc: 10,            // hot-wallet cap; above it a human co-signs (scheduled transaction)
-  maxSlippageBps: 100,
+  maxBidUsdc: LIMITS.maxBidUsdc, // hot-wallet cap (enforced by AlihBuyerPolicy); above it a human co-signs
+  maxSlippageBps: LIMITS.maxSlippageBps,
   minAuditedShare: 0.5,      // walk away if less than half of the claimed revenue survives audit
 };
 export const SINCE = String(Date.UTC(2026, 11, 3, 17) / 1000); // hacking started, Fri 4 Dec 00:00 WIB
@@ -31,39 +33,31 @@ export async function value(biz: string) {
   return { biz, business, claimedHbar, auditedHbar, share, usdcPerHbar: Number(perHbar) / 1e6, priceUsdc: Math.floor(usdc * 1e6) / 1e6, auditHash: hashOf(a), evidence: a.evidence.length };
 }
 
-export async function bid(biz: string) {
+export async function bid(biz: string, approval?: string) {
   const v = await value(biz);
-  const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(biz)])) - 1;
-  if (listing < 0) throw new Error(`${biz} is not listed`);
-  const decision = { agent: 'beli', action: 'bid', biz, listing, ...v, policy: POLICY } as any;
+  const decision = { agent: 'beli', action: 'bid', biz, ...v, policy: POLICY } as any;
   if (v.share < POLICY.minAuditedShare) decision.note = `only ${(v.share * 100).toFixed(0)}% of claimed revenue is arm's-length; bidding on that part only`;
-  if (v.priceUsdc > POLICY.maxBidUsdc) {
-    decision.action = 'escalate';
-    decision.note = `price ${v.priceUsdc} USDC is over the ${POLICY.maxBidUsdc} USDC cap: needs the human co-signer`;
-    await log(decision);
-    return decision;
-  }
   const me = privateKeyToAccount(pk('BELI')).address;
   const need = BigInt(Math.round(v.priceUsdc * 1e6));
   const have = await usdcBalance(me);
-  if (have < need) {
-    const tinybar = ((need - have) * 100_000_000n * 103n) / (BigInt(Math.round(v.usdcPerHbar * 1e6)) * 100n);
-    const s = await swapHbarForUsdc(pk('BELI'), tinybar, POLICY.maxSlippageBps);
-    decision.swap = { hbar: Number(tinybar) / 1e8, quotedUsdc: Number(s.quoted) / 1e6, minUsdc: Number(s.min) / 1e6, tx: s.hash };
+  // Over the cap the extra USDC comes from the vault, so only the in-cap part is ever swapped for.
+  const swapTarget = need < BigInt(POLICY.maxBidUsdc * 1e6) ? need : BigInt(POLICY.maxBidUsdc * 1e6);
+  if (have < swapTarget) {
+    const hbar = Number(((swapTarget - have) * 100_000_000n * 103n) / (BigInt(Math.round(v.usdcPerHbar * 1e6)) * 100n)) / 1e8;
+    const s = await runTool('BELI', TOOLS.swap, { hbar, slippageBps: POLICY.maxSlippageBps });
+    decision.swap = s.raw;
   }
-  await approveUsdc('BELI', MARKET, need);
-  const r = await send('BELI', MARKET, marketAbi, 'bid', [BigInt(listing), need]);
-  decision.tx = r.hash;
-  decision.bidId = await bidIdOf(r.hash);
+  const r = await runTool('BELI', TOOLS.bid, { biz, usdc: v.priceUsdc, approval });
+  if (r.raw.status === 'ERROR') {
+    if (!String(r.raw.error).includes('blocked by policy') || v.priceUsdc <= POLICY.maxBidUsdc) throw new Error(r.raw.error);
+    // Blocked: propose the excess from the 2-of-2 vault. Only a human ScheduleSign releases it.
+    const excess = Math.ceil((v.priceUsdc - POLICY.maxBidUsdc) * 1e6) / 1e6;
+    decision.action = 'escalate';
+    decision.schedule = await proposeTopUp(excess, `beli: ${excess} USDC to bid ${v.priceUsdc} on ${biz}.alih.eth`);
+    decision.note = `bid ${v.priceUsdc} USDC is over the ${POLICY.maxBidUsdc} USDC cap; proposed ${excess} USDC from the vault (schedule ${decision.schedule}), waiting for the human`;
+  } else Object.assign(decision, r.raw);
   await log(decision);
   return decision;
-}
-
-/** The BidPlaced event's first indexed topic is the bid id. */
-async function bidIdOf(hash: string) {
-  const rx = await (await fetch(`https://testnet.mirrornode.hedera.com/api/v1/contracts/results/${hash}`)).json();
-  const log = rx.logs?.find((l: any) => l.topics?.length === 4);
-  return log ? Number(BigInt(log.topics[1])) : null;
 }
 
 async function log(d: object) {
@@ -73,7 +67,7 @@ async function log(d: object) {
 if (import.meta.main) {
   const [cmd, biz] = process.argv.slice(2);
   if (cmd === 'value') console.log(await value(biz));
-  else if (cmd === 'bid') console.log(await bid(biz));
+  else if (cmd === 'bid') console.log(await bid(biz, process.argv[4]));
   else console.log('usage: value <biz> | bid <biz>');
   process.exit(0);
 }

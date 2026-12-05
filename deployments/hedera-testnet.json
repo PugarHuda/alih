@@ -42,5 +42,10 @@
   "ops": {
     "account": "0.0.11744763",
     "evm": "0x3c4858070ff7971591dbaecb533cc2db6b9017fd"
+  },
+  "vault": {
+    "account": "0.0.11744896",
+    "key": "2-of-2 KeyList: beli agent key + human key",
+    "human": "0x01d483881a5161eaa85bf57307614efb984e3543"
   }
 }
