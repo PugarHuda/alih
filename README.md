@@ -1,0 +1,110 @@
+# alih
+
+**Auditable agent revenue, with a bond on the line, so agent businesses can change hands.**
+
+An AI agent business on Hedera can claim any revenue it likes: it can pay itself from wallets it created. alih audits the claim from public chain data before anyone buys the business. The business *is* its ENS name: who controls it, where it gets paid, and which wallets it admits it runs. A clean sale moves the name to the buyer. A proven overclaim slashes the seller's bond and prunes the name.
+
+Live: **https://alih-sooty.vercel.app** (dashboard in a browser; JSON for agents) · UCP profile: [`/.well-known/ucp`](https://alih-sooty.vercel.app/.well-known/ucp) · Listed in the [Blocky402 bazaar](https://api.testnet.blocky402.com/discovery/resources)
+
+## The headline result
+
+`ramai.alih.eth` received **30 x402 payments: 3 HBAR claimed. 0.3 HBAR audited.** 27 payments came from two wallets ramai created itself: H1 by an explicit `CryptoCreate`, and H2 auto-created when H1 sent HBAR to a fresh EVM alias. The verifier found both from the creation records on the mirror node alone. The audit is replayed byte for byte from a recorded fixture in `verifier/pnl.test.ts` (verdict hash `0x6066ab8c…b2e9`), and `verifier/readme.test.ts` checks these numbers against that replay.
+
+## Cast
+
+| Name | Role | Hedera | ERC-8004 |
+|---|---|---|---|
+| `kopi.alih.eth` | honest business: sells an HBAR/USD risk brief over x402 | [0.0.11685541](https://hashscan.io/testnet/account/0.0.11685541) | 338 |
+| `ramai.alih.eth` | dishonest business: washes revenue through hidden wallets | [0.0.10388560](https://hashscan.io/testnet/account/0.0.10388560) | 339 |
+| `audit.alih.eth` | auditor: runs the verifier, challenges, posts reputation | [0.0.11685553](https://hashscan.io/testnet/account/0.0.11685553) | 340 |
+| `beli.alih.eth` | buyer: prices businesses on audited revenue only | [0.0.10388401](https://hashscan.io/testnet/account/0.0.10388401) | 341 |
+
+## How it works
+
+```
+             Hedera testnet (money + proof)                       Sepolia ENSv2 (identity + control)
+ ┌──────────────────────────────────────────────┐        ┌────────────────────────────────────────────┐
+ │ x402 (Blocky402) ── payTo read from ENS ─────┼───────▶│ <biz>.alih.eth  (UserRegistry under         │
+ │ HCS ledger + decision topics                 │        │  alih.eth, token held by AlihRegistry)      │
+ │ verifier (mirror node): E1 creator chain,    │        │  ENSIP-31 payment-preference                │
+ │   E2 funding share  ──▶ audited revenue      │        │  ENSIP-28 accounts[296] + signed consent    │
+ │ AlihCourt: USDC bond, challenge, 2-of-3      │        │  ENSIP-25 ↔ ERC-8004 (Hedera)               │
+ │ AlihMarket: list, escrow bid, HIP-1215       │ quorum │  ENSIP-26 endpoint, edited by the agent     │
+ │   scheduled settle (no keeper)               ├───────▶│  key itself (EAC on its own resolver)       │
+ │ beli: Agent Kit tools + policy, SaucerSwap   │ 2-of-3 │ controller = Bloxchain BasicAccount:        │
+ │   swap, 2-of-2 vault for big bids            │        │  agent adds disclosures, removal needs the  │
+ │ ERC-8004 identity + audit feedback           │        │  human owner after a 1-day time lock        │
+ └──────────────────────────────────────────────┘        └────────────────────────────────────────────┘
+```
+
+1. A business sells over x402. The client resolves `payment-preference` from ENS **on every call**, so payments follow the name.
+2. The business lists itself on `AlihMarket` and must hold a USDC bond in `AlihCourt`, bought with a SaucerSwap swap.
+3. `audit` recomputes revenue from the mirror node. Payments from an account the business created (E1, any number of hops) or mostly funded (E2) are not revenue unless the business disclosed that account in ENSIP-28. Unresolvable payers fail closed.
+4. A proven overclaim slashes the bond to the auditor, refunds the buyer, and deletes the scheduled settlement. Otherwise `settle()` runs by itself through HIP-1215 when the window closes.
+5. The same 2-of-3 reviewer quorum carries the Hedera outcome to Sepolia: `transferController` (the buyer's Bloxchain account, the buyer's agent and payTo, the seller's disclosures cleared) or `prune`.
+
+## Proof, per prize
+
+### Hedera: Most Profitable Agent / Smartest DeFi Agent
+
+| Requirement | Evidence |
+|---|---|
+| Agent with its own Hedera account that earns and spends | Each agent has its own ECDSA account (table above). `kopi` earns x402 fees; `beli` and `audit` pay x402 and swap. |
+| Payment for work done; pays for its own input | x402 settlements by the Blocky402 fee payer `0.0.7162784`, for example `0.0.7162784@1796475694.966878701` |
+| Revenue and cost ledger on HashScan | HCS ledger [0.0.11744644](https://hashscan.io/testnet/topic/0.0.11744644) (written by the business that earned, from Vercel too) and decisions [0.0.11744645](https://hashscan.io/testnet/topic/0.0.11744645) |
+| Agent decides and executes DeFi actions | `beli`: values a business at audited revenue × 3 × SaucerSwap TWAP, swaps HBAR→USDC (own `exactInput`, min-out from the pool TWAP, not the plugin's `amountOutMinimum: 0`), escrows a bid. `kopi`/`ramai`: swap to post a bond. `audit`: swaps for the challenge deposit |
+| Guardrails | `AlihBuyerPolicy` (Agent Kit `AbstractPolicy`): bid ≤ 10 USDC, swap ≤ 10 HBAR at ≤ 100 bps, x402 payTo must equal the live ENS record, and no bid on a listing whose seller does not hold the name now. Over the cap: the agent can only propose a native `ScheduleCreate` from a 2-of-2 vault ([0.0.11744896](https://hashscan.io/testnet/account/0.0.11744896)); the human's `ScheduleSign` executed schedule `0.0.11744939` |
+| HCS audit trail | `HcsAuditTrailHook` on every tool call, plus refusals logged as decisions |
+| Markets | Sale of `kopi`: listing 1 settled by the network ([settle](https://hashscan.io/testnet/transaction/0x46cdc450dd1f4515afcb7357867b00e2231b2b11bf0fbfe172a82b21d9030d00)) for 1.086733 USDC. `ramai`: challenge 0 PROVEN ([resolve](https://hashscan.io/testnet/transaction/0x8470db3a6f264fefa398b83cd2d74ccad843c46d68573bf5351d5972e43d56f9)) |
+| Extras | UCP profile + Blocky402 bazaar; ERC-8004 identities 338–341 and audit feedback ([kopi 10000 bps](https://hashscan.io/testnet/transaction/0x6b0f725b34a653237c030420ff50de3de2217bab3d5668edd9afeec9135c863e), [ramai 1000 bps](https://hashscan.io/testnet/transaction/0x1272c05958723ed4f583698156a580a7b8c082de712d224b2c5c7603a4ee5934)); multi-agent |
+
+Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4FF4E440F9e7c8C3E5ec2A5c9816c2C7b8bdAB66), AlihMarket [`0x1075…dD93`](https://hashscan.io/testnet/contract/0x1075f947BAeEd281E3918A65c6Ca6C9bb1B6dD93).
+
+### ENS: Best Integration of AI Agents with ENSv2
+
+| Sponsor idea | How alih uses it |
+|---|---|
+| ENS improves the product, not cosmetic | The ENSIP-28 list **changes the numbers**: list H1 on ramai's name and H1's payments leave claimed revenue instead of being an overclaim a challenge can prove (test `ENSIP-28 disclosure moves money from claimed to excluded`). Payments follow `payment-preference`: after the sale, the next x402 payment to `kopi` went to the buyer with no code change ([transfer](https://sepolia.etherscan.io/tx/0xc1e241bf6ddbf54fa9afbd995b418b17a012de237350a8e568b3ee4be4e12b75)) |
+| Fleet as a subtree | `alih.eth` ([register](https://sepolia.etherscan.io/tx/0x3634510d72a35029e7ebbeccce50088c87baf852125dae9b4ab1dc492b53a36e)) with its own UserRegistry [`0x3E5C…7b15`](https://sepolia.etherscan.io/address/0x3E5C1Cc4Fd1338f8d79DF357cB6c10cFaf2C7b15); subnames spawned and pruned by [`AlihRegistry`](https://sepolia.etherscan.io/address/0x115dfb372be2efc3326f88a3aaa201602995d224) ([prune ramai](https://sepolia.etherscan.io/tx/0xfab37cf5f62e11541601102b96afe8fdc2cd2f53412fe43d0374ba1e518ef052)). `alih.eth` itself belongs to the human owner |
+| EAC: delegate specific records to the agent | Each business has its own PermissionedResolver. The agent key may set only `agent-endpoint[mcp]`, `agent-endpoint[web]` and `agent-context`. It moved its own endpoint to Vercel ([kopi](https://sepolia.etherscan.io/tx/0xc7c586acc669e303ffec2036769e03638e18043a831776c4b88ccfd300e9ba40)); writing `accounts[296]` reverts `EACUnauthorizedAccountRoles` ([tx](https://sepolia.etherscan.io/tx/0x5d9dd505dcc2ecb00478c3ef87879aabc36a31a202b8c9ea260d311ba19d5b0b)) |
+| Accounts with signed consent (ENSIP-28) | `accounts[296]` + `accounts[296][0x…]` = `abi.encode(expiresAt, sig)`, EIP-712 consent checked on chain ([kopi](https://sepolia.etherscan.io/tx/0x1f42bac2f38020f36f5d849c9815f5c453436ed815252149641ec2a718058c3f), [ramai](https://sepolia.etherscan.io/tx/0x1253e5227dbaec1f6f222ee45bf83a7df6e76da62f1e66d26bc2164a8a2b346c)) |
+| Link an onchain registry (ENSIP-25) | `agent-registration[<ERC-7930 of the Hedera ERC-8004 registry>][<agentId>]`, and each ERC-8004 registration names its `<biz>.alih.eth` |
+| Payment preferences (ENSIP-31) | `payment-preference` = ERC-7930 address on Hedera (chain 296), read by the x402 server and client on every call |
+| No hard-coded values | `agents/shared/ens.ts` reads via UniversalResolverV2 and refuses any resolver other than the one AlihRegistry deployed for that name |
+
+### ParticleCS: Best Governed Agentic App with Bloxchain
+
+| Requirement | Evidence |
+|---|---|
+| Latest packages, official addresses | `@bloxchain/sdk` 2.0.2 + `@bloxchain/contracts` 2.0.0 (pinned), BasicFactory `0xd0b7…8da8` from catalog `createx-v1.1.0` |
+| Governed accounts | `kopi` [`0xee5E…174B`](https://sepolia.etherscan.io/address/0xee5EAb180966386C90E93dbA560229711D80174B), `ramai` [`0xf0fc…1A0c`](https://sepolia.etherscan.io/address/0xf0fc1b5bE2396Ea225E5cf3063657F42E0D01A0c), `beli` [`0x6297…4722`](https://sepolia.etherscan.io/address/0x6297709bD532D48b44038685edF37b837b5B4722). Owner = the human (Rabby), who minted and signed both config batches from `agents/owner.ts`; broadcaster = ops; OPERATOR = the agent key |
+| Allowed | The OPERATOR adds a disclosure at once (meta-tx, [tx](https://sepolia.etherscan.io/tx/0x1253e5227dbaec1f6f222ee45bf83a7df6e76da62f1e66d26bc2164a8a2b346c)); it may *request* a removal ([request #4](https://sepolia.etherscan.io/tx/0xec8aceed58608fbef45d4b429d451ee057f0bf40b70023c532c1d381556a655a)); the owner approves after 24 h |
+| Rejected | The agent approves its own removal: `NoPermission` ([tx](https://sepolia.etherscan.io/tx/0xe2e44615bc229e365977b1d90af012a4ebccb1d32beb3bdda58c05a71853c1a6)). The agent calls AlihRegistry directly: `NotController` ([tx](https://sepolia.etherscan.io/tx/0x9502bc54fbe9dbf0c039f9331268b8206684fe6add45b888cb626228a7cff220)). Early owner approval: `BeforeReleaseTime` (decoded in `scripts/blox-fork-check.ts`) |
+| Why it matters here | Removing a disclosure *raises* audited revenue, so the agent alone must never do it. Adding one only lowers it, so the agent may. The owner deliberately has no `SIGN_META_APPROVE`: that path skips the release time |
+| Feedback | [`FEEDBACK-bloxchain.md`](FEEDBACK-bloxchain.md) |
+
+## Run it
+
+```bash
+pnpm install
+npm test                                   # verifier + README (13) + Foundry (6 Hedera + 5 Sepolia fork)
+node agents/service.ts                     # x402 businesses on :4021 (also deployed: server.ts on Vercel)
+node agents/audit.ts run ramai             # audited P&L from the mirror node
+node agents/beli.ts value kopi             # audited valuation; `bid kopi` goes through the Agent Kit policy
+node agents/bridge.ts transfer kopi        # Hedera Settled -> ENS controller (2-of-3)
+node agents/owner.ts                       # the human's console (Rabby) on 127.0.0.1:4023
+node scripts/blox-fork-check.ts            # full Bloxchain rehearsal on an anvil fork
+```
+
+Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file mode, never committed). Deployments: `deployments/hedera-testnet.json`, `deployments/sepolia.json`.
+
+## What alih does not bound
+
+- **The audit sees only on-chain relationships.** A wallet funded through an exchange, or by a friend, is invisible to E1/E2. The ENSIP-28 list and the bond shift the risk to the seller; they do not remove it.
+- **The quorum is trusted.** Two of three reviewers carry Hedera outcomes to Sepolia; it is not a light client. Today all three reviewer keys are the builder's (`audit`, a second auditor key, and a human key).
+- **All counterparties are the builder's own agents.** No other team's agent paid or was audited during the event.
+- **AlihMarket does not reset the bond owner after a sale.** A seller that already sold can list again on Hedera. The bridge refuses to move the name for such a sale, and the buyer policy refuses to bid on it, but the contract itself does not.
+- **Testnets only.** Hedera testnet and Sepolia (MockUSDC paid for `alih.eth`).
+- **Sepolia gas.** Since Glamsterdam, a BasicAccount mint costs about 76.5M gas, not the 16.7M the factory docs state. Every limit here is estimated against the live chain.
+
+Built for ETHGlobal Agentic Markets. How AI was used: [`docs/AI_USAGE.md`](docs/AI_USAGE.md).

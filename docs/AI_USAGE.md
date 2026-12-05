@@ -13,6 +13,11 @@ Code was written with Claude Code (Claude Opus 5.5) working from `PLAN.md`, in s
 | `contracts/src/hedera/` | yes | AlihCourt, AlihMarket, Quorum; Foundry tests with an HSS stand-in; real HIP-1215 behaviour proven in SPIKE-5 |
 | `agents/` | yes | x402 server/client adapted from the builder's earlier project Batas (ETHOnline 2026): facilitator setup, `wrapFetchWithPayment`, mirror retry pattern. Not copied wholesale |
 | `agents/shared/kit.ts` | yes | Hedera Agent Kit 4.2 custom tools + AbstractPolicy + HcsAuditTrailHook |
+| `contracts/src/sepolia/AlihRegistry.sol` | yes | ENSv2 integration; tested against a fork of the real Sepolia deployment, not mocks |
+| `agents/shared/ens.ts`, `scripts/deploy-ens.ts` | yes | UniversalResolverV2 reads pinned to the registry's resolver (after automated security review) |
+| `agents/shared/blox.ts`, `agents/owner.ts` | yes | Bloxchain flow adapted from the SDK's `provision-account.ts`; every owner action is signed by the human in Rabby |
+| `agents/bridge.ts`, `agents/dashboard.ts`, `server.ts` | yes | quorum bridge (hardened after review: current-holder and filing-time checks), Vercel deploy, dashboard |
+| README, SUBMISSION, FEEDBACK-bloxchain | yes | drafted by AI from the build log; numbers are checked by `verifier/readme.test.ts` |
 
 Changes from the plan made during the build, and why:
 - Pyth Hermes needs a paid key since 26 Aug 2026 (401 on every call). The brief and all pricing use
@@ -20,3 +25,7 @@ Changes from the plan made during the build, and why:
   SaucerSwap V2 pool TWAP (`observe`) as the manipulation-resistant reference.
 - A HIP-1215 scheduled call is paid by the scheduling contract, so AlihMarket holds HBAR (SPIKE-5).
 - The human co-signer step is performed by the human: the agent can only propose the schedule.
+- The human performed every owner action with their own wallet (Rabby): minting the three Bloxchain
+  accounts, signing their guard and role batches, and approving time-locked requests.
+- Sepolia's gas repricing (Glamsterdam) required estimating every limit against the live chain; a
+  probe account owned by the ops key measured the real cost before the human was asked to sign.
