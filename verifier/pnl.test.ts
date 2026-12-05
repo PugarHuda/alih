@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { audit, replay, hashOf, isSystem, payerOf, canonical } from './pnl.ts';
+import { audit, replay, hashOf, isSystem, payerOf, canonical, type Get } from './pnl.ts';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/ramai.json', import.meta.url), 'utf8'));
 const deploy = JSON.parse(readFileSync(new URL('../deployments/hedera-testnet.json', import.meta.url), 'utf8'));
@@ -18,7 +18,9 @@ test('ramai: 30 sales claimed, 27 came from two wallets ramai created', async ()
   const ev = Object.fromEntries(a.evidence.map((e) => [e.payer, e]));
   assert.equal(ev[h1].type, 'E1');
   assert.deepEqual((ev[h1] as any).chain.map((c: any) => [c.how, c.creator]), [['explicit', fx.opts.business]]);
-  assert.deepEqual((ev[h2] as any).chain.map((c: any) => [c.how, c.creator]), [['auto-create', h1], ['explicit', fx.opts.business]]);
+  // H2 is caught through H1 once H1 is proven: auto-created by it.
+  assert.deepEqual((ev[h2] as any).chain.map((c: any) => [c.how, c.creator]), [['auto-create', h1]]);
+  assert.deepEqual(a.unresolved, []);
 });
 
 test('the verdict replays byte for byte: same hash as when recorded', async () => {
@@ -46,4 +48,59 @@ test('payer of a mirror or SDK transaction id', () => {
 
 test('canonical JSON ignores key order', () => {
   assert.equal(canonical({ b: 1, a: [{ d: 2, c: 3 }] }), canonical({ a: [{ c: 3, d: 2 }], b: 1 }));
+});
+
+// A tiny fake mirror node for the evasions the review named. Accounts: B business, X unrelated.
+type Tx = { id: string; ts: string; name: string; transfers: [string, number][]; entity?: string; nonce?: number };
+function fakeMirror(accounts: Record<string, string>, txs: Tx[]): Get {
+  const view = (t: Tx) => ({ transaction_id: t.id, consensus_timestamp: t.ts, name: t.name, entity_id: t.entity ?? null, nonce: t.nonce ?? 0,
+    transfers: t.transfers.map(([account, amount]) => ({ account, amount })) });
+  return async (path) => {
+    let m = path.match(/^\/accounts\/([\d.]+)\?/);
+    if (m) return { created_timestamp: accounts[m[1]] };
+    m = path.match(/^\/transactions\?timestamp=([\d.]+)$/);
+    if (m) return { transactions: txs.filter((t) => t.ts === m![1]).map(view) };
+    m = path.match(/^\/transactions\/(.+)$/);
+    if (m) return { transactions: txs.filter((t) => t.id === m![1]).map(view) };
+    m = path.match(/account\.id=([\d.]+)&timestamp=gte:([\d.]+)&timestamp=lte:([\d.]+)/);
+    if (m) return { transactions: txs.filter((t) => t.transfers.some(([a]) => a === m![1]) && +t.ts >= +m![2] && +t.ts <= +m![3]).sort((a, b) => +a.ts - +b.ts).map(view), links: {} };
+    throw new Error(path);
+  };
+}
+const create = (id: string, by: string, ts: string, fundedBy = by, amount = 100): Tx =>
+  ({ id: `${by}-${ts}`, ts, name: 'CRYPTOCREATEACCOUNT', entity: id, transfers: [[fundedBy, -amount], [id, amount]] });
+const pay = (from: string[], to: string, ts: string, amount = 10): Tx =>
+  ({ id: `0.0.7162784-${ts}`, ts, name: 'CRYPTOTRANSFER', transfers: [...from.map((f) => [f, -amount / from.length] as [string, number]), [to, amount], ['0.0.7162784', -1], ['0.0.98', 1]] });
+const B = '0.0.5000', X = '0.0.6000', WINDOW = { from: '0', to: '999' };
+
+test('E1 follows the account that funded a creation, not only the fee payer', async () => {
+  // X pays the fee to create P, but B supplies its initial balance.
+  const get = fakeMirror({ [B]: '1', [X]: '1', '0.0.7001': '10' }, [create('0.0.7001', X, '10', B), pay(['0.0.7001'], B, '20')]);
+  const a = await audit(get, { business: B, disclosed: [], ...WINDOW });
+  assert.equal(a.audited, 0);
+});
+
+test('E2 adds up related senders: two related wallets at 40% each prove the payer', async () => {
+  const P = '0.0.7002', R1 = '0.0.7003', R2 = '0.0.7004';
+  const get = fakeMirror({ [B]: '1', [X]: '1', [P]: '10' }, [
+    create(P, '0.0.2', '10', '0.0.2', 20), pay([R1], P, '11', 40), pay([R2], P, '12', 40), pay([P], B, '20')]);
+  const a = await audit(get, { business: B, disclosed: [R1, R2], ...WINDOW });
+  assert.equal(a.audited, 0);
+  assert.equal(a.evidence[0].type, 'E2');
+});
+
+test('a related wallet that co-signs a payment with an outsider still makes it related', async () => {
+  const H = '0.0.7005';
+  const get = fakeMirror({ [B]: '1', [X]: '1', [H]: '10' }, [create(H, B, '10'), pay([X, H], B, '20')]);
+  const a = await audit(get, { business: B, disclosed: [], ...WINDOW });
+  assert.equal(a.audited, 0);
+});
+
+test('a chain cut by maxHops is reported as unresolved, not silently clean', async () => {
+  const accts: Record<string, string> = { [B]: '1' }; const txs: Tx[] = [];
+  let prev = '0.0.8000'; accts[prev] = '2'; txs.push(create(prev, '0.0.2', '2'));
+  for (let i = 1; i <= 8; i++) { const id = `0.0.${8000 + i}`; accts[id] = String(2 + i); txs.push(create(id, prev, String(2 + i))); prev = id; }
+  txs.push(pay([prev], B, '50'));
+  const a = await audit(fakeMirror(accts, txs), { business: B, disclosed: [], ...WINDOW, maxHops: 3 });
+  assert.deepEqual(a.unresolved, [prev]);
 });

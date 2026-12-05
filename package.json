@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test verifier/*.test.ts"
+    "test": "node --test verifier/*.test.ts && cd contracts && forge test"
   },
   "dependencies": {
     "@hiero-ledger/sdk": "^2.91.0",

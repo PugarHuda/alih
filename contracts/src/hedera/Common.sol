@@ -19,8 +19,8 @@ library HTS {
 library HSS {
     address constant HSS_ADDR = address(0x16b);
 
-    function scheduleCall(address to, uint256 at, uint256 gasLimit, bytes memory data) internal returns (address schedule) {
-        (bool ok, bytes memory ret) = HSS_ADDR.call(abi.encodeWithSelector(0x6f5bfde8, to, at, gasLimit, uint64(0), data));
+    function scheduleCall(address to, uint256 when, uint256 gasLimit, bytes memory data) internal returns (address schedule) {
+        (bool ok, bytes memory ret) = HSS_ADDR.call(abi.encodeWithSelector(0x6f5bfde8, to, when, gasLimit, uint64(0), data));
         require(ok, "hss");
         int64 rc;
         (rc, schedule) = abi.decode(ret, (int64, address));

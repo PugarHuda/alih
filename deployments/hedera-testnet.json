@@ -26,5 +26,21 @@
     "h1": "0.0.11744711",
     "h2": "0.0.11744712",
     "note": "NOT disclosed by ramai. H1 created by ramai, H2 auto-created by H1. Published here only after the fact, for the demo."
+  },
+  "contracts": {
+    "AlihCourt": "0x4FF4E440F9e7c8C3E5ec2A5c9816c2C7b8bdAB66",
+    "AlihMarket": "0x1075f947BAeEd281E3918A65c6Ca6C9bb1B6dD93",
+    "usdc": "0.0.5449",
+    "challengeDeposit": "0.5 USDC",
+    "minBond": "5 USDC"
+  },
+  "reviewers": {
+    "audit": "0x0174fd7dc6b7ad2415690f80f605cc8f907f62ee",
+    "auditor2": "0x8b02cb26d14f3785f5f3f6939d4d17a60da2fbf9",
+    "human": "0x01d483881a5161eaa85bf57307614efb984e3543"
+  },
+  "ops": {
+    "account": "0.0.11744763",
+    "evm": "0x3c4858070ff7971591dbaecb533cc2db6b9017fd"
   }
 }

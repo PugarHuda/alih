@@ -20,7 +20,11 @@ export function isSystem(id: string) {
 /** "0.0.123-1700000000-000000001" or "0.0.123@1700000000.000000001" -> "0.0.123" */
 export const payerOf = (txId: string) => txId.split(/[-@]/)[0];
 
-export type Payment = { tx: string; ts: string; from: string; tinybar: number };
+/** x402 facilitators pay the network fee for the client: a pass-through, never a payer of revenue. */
+export const FACILITATORS = new Set(['0.0.7162784', '0.0.10571514']);
+
+/** `from` is the largest debit; `froms` is every non-system account debited (all count as payers). */
+export type Payment = { tx: string; ts: string; from: string; froms: string[]; tinybar: number };
 
 async function* transactions(get: Get, account: string, from: string, to: string) {
   let path: string | null = `/transactions?account.id=${account}&timestamp=gte:${from}&timestamp=lte:${to}&order=asc&limit=100&result=success`;
@@ -31,70 +35,86 @@ async function* transactions(get: Get, account: string, from: string, to: string
   }
 }
 
-/** HBAR received by `account`, one entry per transaction, with the counterparty that paid it. */
-export async function inbound(get: Get, account: string, from: string, to: string): Promise<Payment[]> {
+const debited = (t: any, except: string) => (t.transfers ?? [])
+  .filter((x: any) => x.amount < 0 && !isSystem(x.account) && !FACILITATORS.has(x.account) && x.account !== except)
+  .sort((a: any, b: any) => a.amount - b.amount)
+  .map((x: any) => x.account as string);
+
+/** HBAR received by `account`, one entry per transaction. `kinds` widens it to account creations. */
+export async function inbound(get: Get, account: string, from: string, to: string, kinds = ['CRYPTOTRANSFER']): Promise<Payment[]> {
   const out: Payment[] = [];
   for await (const t of transactions(get, account, from, to)) {
-    if (t.name !== 'CRYPTOTRANSFER') continue;
+    if (!kinds.includes(t.name)) continue;
     const got = (t.transfers ?? []).filter((x: any) => x.account === account).reduce((a: number, x: any) => a + x.amount, 0);
     if (got <= 0) continue;
-    // The sender is the largest debit that is not a system/fee account. A facilitator that pays the
-    // fee (x402) is debited only the fee, so the client who signed the transfer comes out on top.
-    const debits = (t.transfers ?? []).filter((x: any) => x.amount < 0 && !isSystem(x.account) && x.account !== account).sort((a: any, b: any) => a.amount - b.amount);
-    if (!debits.length) continue;
-    out.push({ tx: t.transaction_id, ts: t.consensus_timestamp, from: debits[0].account, tinybar: got });
+    const froms = [...new Set(debited(t, account))];
+    if (!froms.length) continue;
+    out.push({ tx: t.transaction_id, ts: t.consensus_timestamp, from: froms[0], froms, tinybar: got });
   }
   return out;
 }
 
-export type Creation = { account: string; creator: string; how: 'explicit' | 'auto-create'; tx: string; ts: string };
+/** `creators`: the fee payer of the creating transaction and every account that funded it. */
+export type Creation = { account: string; creator: string; creators: string[]; how: 'explicit' | 'auto-create'; tx: string; ts: string };
 
-/** Who created `account`, from its creation record (PLAN ยง4 SPIKE-2). */
+/** Who created `account`, from its creation record (PLAN ง4 SPIKE-2). */
 export async function creatorOf(get: Get, account: string): Promise<Creation | null> {
   const info = await get(`/accounts/${account}?transactions=false`);
   const ts = info.created_timestamp;
   const recs = (await get(`/transactions?timestamp=${ts}`)).transactions ?? [];
   const rec = recs.find((t: any) => t.entity_id === account && t.name === 'CRYPTOCREATEACCOUNT') ?? recs[0];
   if (!rec) return null;
-  if ((rec.nonce ?? 0) === 0) return { account, creator: payerOf(rec.transaction_id), how: 'explicit', tx: rec.transaction_id, ts };
-  // Child record of a transfer to an alias: the parent's payer created it.
-  const all = (await get(`/transactions/${rec.transaction_id}`)).transactions ?? [];
-  const parent = all.find((t: any) => (t.nonce ?? 0) === 0);
-  return parent ? { account, creator: payerOf(parent.transaction_id), how: 'auto-create', tx: parent.transaction_id, ts } : null;
+  let src = rec, how: Creation['how'] = 'explicit';
+  if ((rec.nonce ?? 0) !== 0) {
+    // Child record of a transfer to an alias: the parent transaction created it.
+    const all = (await get(`/transactions/${rec.transaction_id}`)).transactions ?? [];
+    src = all.find((t: any) => (t.nonce ?? 0) === 0);
+    how = 'auto-create';
+    if (!src) return null;
+  }
+  const creator = payerOf(src.transaction_id);
+  const creators = [...new Set([creator, ...debited(src, account)])].filter((c) => !isSystem(c) && !FACILITATORS.has(c));
+  return { account, creator, creators, how, tx: src.transaction_id, ts };
 }
 
-/** Share of HBAR `account` received before `before`, by sender. */
+/** HBAR `account` received before `before`, by sender, including what it was created with. */
 export async function fundingBefore(get: Get, account: string, before: string) {
   const info = await get(`/accounts/${account}?transactions=false`);
-  const pays = await inbound(get, account, info.created_timestamp, before);
-  const total = pays.reduce((a, p) => a + p.tinybar, 0);
+  const pays = await inbound(get, account, info.created_timestamp, before, ['CRYPTOTRANSFER', 'CRYPTOCREATEACCOUNT']);
   const by: Record<string, number> = {};
-  for (const p of pays) by[p.from] = (by[p.from] ?? 0) + p.tinybar;
-  // The creation transfer itself is funding too (initial balance or the auto-create amount).
-  const c = await creatorOf(get, account);
-  return { total, by, creation: c };
+  for (const p of pays) for (const f of p.froms) by[f] = (by[f] ?? 0) + p.tinybar / p.froms.length;
+  return { total: pays.reduce((a, p) => a + p.tinybar, 0), by };
 }
 
 export type Evidence =
   | { type: 'E1'; payer: string; chain: Creation[] }
-  | { type: 'E2'; payer: string; from: string; share: number; before: string };
+  | { type: 'E2'; payer: string; from: string[]; share: number; before: string };
 
-/** Prove `payer` related to the set, by creator chain (E1) then by funding (E2). */
-export async function prove(get: Get, payer: string, related: Set<string>, firstPayment: string, maxHops: number): Promise<Evidence | null> {
-  const chain: Creation[] = [];
-  for (let id = payer, hop = 0; hop < maxHops; hop++) {
-    const c = await creatorOf(get, id);
-    if (!c || isSystem(c.creator) || c.creator === id) break;
-    chain.push(c);
-    if (related.has(c.creator)) return { type: 'E1', payer, chain };
-    id = c.creator;
+/**
+ * Prove `payer` related to the set: by creator chain (E1, breadth-first over creators and creation
+ * funders), then by funding (E2: related senders together supplied at least half of what it held).
+ * `hopLimit` is true when the chain was cut by maxHops rather than ending at a system account.
+ */
+export async function prove(get: Get, payer: string, related: Set<string>, firstPayment: string, maxHops: number): Promise<{ evidence: Evidence | null; hopLimit: boolean }> {
+  let frontier: { id: string; chain: Creation[] }[] = [{ id: payer, chain: [] }];
+  const seen = new Set([payer]);
+  for (let hop = 0; hop < maxHops && frontier.length; hop++) {
+    const next: typeof frontier = [];
+    for (const { id, chain } of frontier) {
+      const c = await creatorOf(get, id);
+      if (!c) continue;
+      for (const cr of c.creators) {
+        if (related.has(cr)) return { evidence: { type: 'E1', payer, chain: [...chain, { ...c, creator: cr }] }, hopLimit: false };
+        if (!seen.has(cr)) { seen.add(cr); next.push({ id: cr, chain: [...chain, { ...c, creator: cr }] }); }
+      }
+    }
+    frontier = next;
   }
   const f = await fundingBefore(get, payer, firstPayment);
-  for (const [from, amt] of Object.entries(f.by)) {
-    const share = f.total ? amt / f.total : 0;
-    if (related.has(from) && share >= 0.5) return { type: 'E2', payer, from, share, before: firstPayment };
-  }
-  return null;
+  const from = Object.keys(f.by).filter((a) => related.has(a)).sort();
+  const share = f.total ? from.reduce((a, k) => a + f.by[k], 0) / f.total : 0;
+  if (share >= 0.5) return { evidence: { type: 'E2', payer, from, share, before: firstPayment }, hopLimit: false };
+  return { evidence: null, hopLimit: frontier.length > 0 };
 }
 
 export type Audit = {
@@ -102,35 +122,50 @@ export type Audit = {
   payments: number; gross: number; claimed: number; audited: number;
   byPayer: { payer: string; tinybar: number; count: number; status: 'disclosed' | 'proven-related' | 'arm-length' }[];
   evidence: Evidence[];
+  /** Payers counted as arm-length only because the creator chain hit maxHops. */
+  unresolved: string[];
 };
 
 export async function audit(get: Get, opts: { business: string; disclosed: string[]; from: string; to: string; maxHops?: number }): Promise<Audit> {
-  const { business, from, to, maxHops = 3 } = opts;
+  const { business, from, to, maxHops = 6 } = opts;
   const disclosed = [...new Set(opts.disclosed)].sort();
   const related = new Set([business, ...disclosed]);
   const pays = await inbound(get, business, from, to);
-  const payers = new Map<string, { tinybar: number; count: number; first: string }>();
-  for (const p of pays) {
-    const e = payers.get(p.from) ?? { tinybar: 0, count: 0, first: p.ts };
-    e.tinybar += p.tinybar; e.count++;
-    payers.set(p.from, e);
-  }
-  const evidence: Evidence[] = [];
-  const byPayer: Audit['byPayer'] = [];
-  for (const [payer, e] of [...payers].sort(([a], [b]) => a.localeCompare(b))) {
-    let status: Audit['byPayer'][number]['status'] = 'arm-length';
-    if (related.has(payer)) status = 'disclosed';
-    else {
-      const ev = await prove(get, payer, related, e.first, maxHops);
-      if (ev) { evidence.push(ev); status = 'proven-related'; }
+  const first = new Map<string, string>();
+  for (const p of pays) for (const f of p.froms) if (!first.has(f)) first.set(f, p.ts);
+
+  // Prove until nothing changes: a wallet funded by an already-proven wallet is related too.
+  const evidence = new Map<string, Evidence>();
+  let hopLimited = new Set<string>();
+  for (let changed = true; changed; ) {
+    changed = false;
+    hopLimited = new Set();
+    for (const payer of [...first.keys()].sort()) {
+      if (related.has(payer)) continue;
+      const r = await prove(get, payer, related, first.get(payer)!, maxHops);
+      if (r.evidence) { evidence.set(payer, r.evidence); related.add(payer); changed = true; }
+      else if (r.hopLimit) hopLimited.add(payer);
     }
-    byPayer.push({ payer, tinybar: e.tinybar, count: e.count, status });
   }
+
+  // A payment is related if any account that paid it is related.
+  const statusOf = (p: Payment) => p.froms.some((f) => disclosed.includes(f) || f === business) ? 'disclosed' as const
+    : p.froms.some((f) => evidence.has(f)) ? 'proven-related' as const : 'arm-length' as const;
+  const rows = new Map<string, Audit['byPayer'][number]>();
+  for (const p of pays) {
+    const status = statusOf(p);
+    const key = `${p.from}|${status}`;
+    const r = rows.get(key) ?? { payer: p.from, tinybar: 0, count: 0, status };
+    r.tinybar += p.tinybar; r.count++;
+    rows.set(key, r);
+  }
+  const byPayer = [...rows.values()].sort((a, b) => a.payer.localeCompare(b.payer) || a.status.localeCompare(b.status));
   const sum = (f: (s: string) => boolean) => byPayer.filter((p) => f(p.status)).reduce((a, p) => a + p.tinybar, 0);
   return {
     business, window: { from, to }, disclosed, payments: pays.length,
     gross: sum(() => true), claimed: sum((s) => s !== 'disclosed'), audited: sum((s) => s === 'arm-length'),
-    byPayer, evidence,
+    byPayer, evidence: [...evidence.values()].sort((a, b) => a.payer.localeCompare(b.payer)),
+    unresolved: [...hopLimited].filter((p) => !evidence.has(p)).sort(),
   };
 }
 
