@@ -114,3 +114,12 @@ test('E2 credits funders by what they actually sent: a 1-tinybar co-signer canno
   const a = await audit(get, { business: B, disclosed: [R], ...WINDOW });
   assert.equal(a.audited, 0);
 });
+
+test('E2: money a related sender routed to a third party in the same transaction does not dilute it', async () => {
+  const P = '0.0.7020', R = '0.0.7021', D = '0.0.7022', Z = '0.0.7023';
+  // R sends 900 to Z and 60 to P; outsider D sends 40 to P. P got 100, at least 60 of it from R.
+  const fund: Tx = { id: `${R}-11`, ts: '11', name: 'CRYPTOTRANSFER', transfers: [[R, -960], [D, -40], [Z, 900], [P, 100]] };
+  const get = fakeMirror({ [B]: '1', [P]: '10' }, [create(P, '0.0.2', '10', '0.0.2', 1), fund, pay([P], B, '20')]);
+  const a = await audit(get, { business: B, disclosed: [R], ...WINDOW });
+  assert.equal(a.audited, 0);
+});

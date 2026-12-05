@@ -49,10 +49,11 @@ export async function inbound(get: Get, account: string, from: string, to: strin
     if (got <= 0) continue;
     const d = debits(t, account);
     if (!d.length) continue;
-    // What each sender put in, as its share of the amount received (by its actual debit).
-    const total = d.reduce((a, x) => a - x.amount, 0);
+    // Each sender is credited with as much of what arrived as it could have sent: min(its debit, got).
+    // A multi-party transaction can then over-credit, never under-credit, a related sender: an
+    // outsider's debit or a transfer to a third party cannot dilute it (fails toward the auditor).
     const paidBy: Record<string, number> = {};
-    for (const x of d) paidBy[x.account] = (paidBy[x.account] ?? 0) + (got * -x.amount) / total;
+    for (const x of d) paidBy[x.account] = Math.min(got, (paidBy[x.account] ?? 0) - x.amount);
     const froms = [...new Set(d.map((x) => x.account))];
     out.push({ tx: t.transaction_id, ts: t.consensus_timestamp, from: froms[0], froms, tinybar: got, paidBy });
   }
