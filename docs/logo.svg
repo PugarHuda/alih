@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <rect width="512" height="512" rx="96" fill="#1B2733"/>
   <!-- the hand-over: an arc that leaves one side and lands on the other -->
-  <path d="M120 214 C 160 110, 352 110, 392 214" fill="none" stroke="#1F7A6D" stroke-width="28" stroke-linecap="round"/>
-  <path d="M352 196 L 396 222 L 418 172" fill="none" stroke="#1F7A6D" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M120 214 C 160 110, 352 110, 392 214" fill="none" stroke="#3FC1A8" stroke-width="28" stroke-linecap="round"/>
+  <path d="M352 196 L 396 222 L 418 172" fill="none" stroke="#3FC1A8" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="256" y="372" text-anchor="middle" font-family="Public Sans, Inter, Arial, sans-serif" font-weight="800" font-size="168" letter-spacing="-6" fill="#EEF1F4">alih</text>
 </svg>

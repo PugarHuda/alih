@@ -266,5 +266,23 @@
       "AlihCourt2": "0.0.11747146",
       "AlihMarket2": "0.0.11747148"
     }
+  },
+  "erc8004Validation": {
+    "registry": "0x8004Cb1BF31DAf7788923b405b754f57acEB4272",
+    "id": "0.0.7919999",
+    "rows": {
+      "kopi": {
+        "requestHash": "0x669c98013d5e21d0a21ffb9228245a60f3ee6432a27bb604707e0c4edddc5441",
+        "requestTx": "0x72ab495fff762ad3451168b129d51c332302a8c283e2f8888ebe5f2eed1b4dfd",
+        "responseTx": "0x3734394bb88b1b4f7ebd20118caebef84a52068fa158082a77e3f616ece24c17",
+        "response": 100
+      },
+      "ramai": {
+        "requestHash": "0x60239888fa4cb4aeeca37a57063c641fc8a0111ae016bf606fb6d9a6ecf74381",
+        "requestTx": "0xea4c3e18d2492aa62ef6971076bd601c318cb8408754dce0f42b4eca0a505dcd",
+        "responseTx": "0xfb3a1deaf70152f2df98d039de617855075fe07c7a13c23dc38a6c5aa1b90f92",
+        "response": 10
+      }
+    }
   }
 }

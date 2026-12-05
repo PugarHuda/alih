@@ -19,10 +19,11 @@ Record the screens silently first, then the narration, then cut.
 | 7b | 2:35–2:45 | click BeforeReleaseTime (Etherscan) | the owner's early approve, reverted |
 | 7c | 2:45–3:05 | owner console http://127.0.0.1:4023 + Rabby, **after 13:16 UTC Sun** | click approve on ramai #4, sign, tx succeeds on Etherscan |
 | 8 | 3:05–3:25 | dashboard timeline steps 4–5, "transfer on Sepolia" | settled by the network (HIP-1215), name moved to beli, next payment to beli |
-| 9 | 3:25–3:40 | https://api.testnet.blocky402.com/discovery/resources (search "alih") | `/kopi/v1/brief` and `/audit/v1/pnl` listed for any agent |
+| 9a | 3:25–3:35 | dashboard "Paid for revenue that keeps coming" | 1.5 USDC at settle, 0.5 held back, 0 outside revenue, holdback back to the buyer |
+| 9b | 3:35–3:40 | https://api.testnet.blocky402.com/discovery/resources (search "alih") | `/kopi/v1/brief` and `/audit/v1/pnl` listed for any agent |
 | 10 | 3:40–3:50 | dashboard top again | URL on screen |
 
-## Narration (≈470 words)
+## Narration (≈510 words)
 
 1. This agent business says it earned three HBAR. alih says three tenths. The rest came from two wallets its own agent created, and that just cost it its bond.
 
@@ -40,6 +41,6 @@ Record the screens silently first, then the narration, then cut.
 
 8. kopi passed its audit and sold clean. Hedera settled the sale on schedule with no keeper, the reviewers moved the name to the buyer's Bloxchain account, and the very next payment went to the buyer, with no client code changed.
 
-9. Anyone can use the auditor: it's in the x402 bazaar at five hundredths of an HBAR per audit, for any Hedera account or any ENS-named agent.
+9. A second market pays for revenue that keeps coming: a quarter of the price waits out an earn-out. kopi was resold; its only sales after that were our own agent's, so the holdback went back to the buyer. Anyone can use the auditor: it's in the x402 bazaar at five hundredths of an HBAR per audit, for any Hedera account or any ENS-named agent.
 
 10. alih: auditable agent revenue, with a bond on the line, so agent businesses can change hands.
