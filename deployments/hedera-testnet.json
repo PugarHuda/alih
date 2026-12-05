@@ -21,5 +21,10 @@
   "topics": {
     "ledger": "0.0.11744644",
     "decisions": "0.0.11744645"
+  },
+  "ramaiHidden": {
+    "h1": "0.0.11744711",
+    "h2": "0.0.11744712",
+    "note": "NOT disclosed by ramai. H1 created by ramai, H2 auto-created by H1. Published here only after the fact, for the demo."
   }
 }
