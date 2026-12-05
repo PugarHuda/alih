@@ -117,10 +117,12 @@ export async function presumedOwner(get: Get, business: string, to: string): Pro
     }
   }
   if (!owner) return null;
-  // ponytail: one page of the candidate's history decides "hub"; a busier owner reads as a hub.
+  // A hub (faucet, portal) is a creator of many accounts, counted from account creations it paid for, not from
+  // transfers: dust sent to 25 wallets costs nothing, 25 creations cost real fees and stay on the record.
+  // ponytail: one page of history decides; past it the candidate stays the owner (fails closed: payments related).
   const page = await get(`/transactions?account.id=${owner}&timestamp=gte:0&timestamp=lte:${to}&order=asc&limit=100&result=success`);
-  const funded = new Set((page.transactions ?? []).flatMap((t: any) => (t.transfers ?? []).filter((x: any) => x.amount > 0 && !isSystem(x.account) && !FACILITATORS.has(x.account) && x.account !== owner).map((x: any) => x.account)));
-  return funded.size >= 25 ? null : owner;
+  const created = new Set((page.transactions ?? []).filter((t: any) => t.name === 'CRYPTOCREATEACCOUNT' && t.entity_id && payerOf(t.transaction_id) === owner).map((t: any) => t.entity_id));
+  return created.size >= 25 ? null : owner;
 }
 
 /** alih-2 E3, round trip: a related account sent the payer HBAR in the week before it first paid. */

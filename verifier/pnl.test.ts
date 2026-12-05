@@ -164,6 +164,16 @@ test('alih-2: a hub (faucet-like creator) is nobody\'s owner', async () => {
   assert.equal(v2.audited, 10);
 });
 
+test('alih-2: dust sent to many wallets does not make an owner a hub', async () => {
+  const O = '0.0.7400';
+  const txs: Tx[] = [create(B, O, '5')];
+  for (let i = 0; i < 30; i++) txs.push({ id: `${O}-${6 + i}`, ts: String(6 + i), name: 'CRYPTOTRANSFER', transfers: [[O, -1], [`0.0.${7500 + i}`, 1]] });
+  txs.push(pay([O], B, '50'));
+  const v2 = await audit(fakeMirror({ [B]: '5', [O]: '1' }, txs), { business: B, disclosed: [], ...WINDOW, method: 'alih-2' });
+  assert.equal(v2.presumedOwner, O);
+  assert.equal(v2.audited, 0);
+});
+
 test('concentration: one payer is HHI 10000; two equal payers 5000', () => {
   assert.deepEqual(concentration([{ payer: 'a', tinybar: 7, status: 'arm-length' }]), { payers: 1, topShare: 1, hhi: 10000 });
   assert.equal(concentration([{ payer: 'a', tinybar: 5, status: 'arm-length' }, { payer: 'b', tinybar: 5, status: 'arm-length' }, { payer: 'c', tinybar: 99, status: 'proven-related' }]).hhi, 5000);
