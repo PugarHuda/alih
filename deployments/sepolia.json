@@ -154,6 +154,16 @@
         "reason": "EACUnauthorizedAccountRoles",
         "tx": "0x5d9dd505dcc2ecb00478c3ef87879aabc36a31a202b8c9ea260d311ba19d5b0b",
         "status": "reverted"
+      },
+      {
+        "biz": "ramai",
+        "by": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+        "what": "the human owner approves the removal before the one-day lock ends",
+        "reason": "BeforeReleaseTime",
+        "tx": "0xdb314f6a1b816e7b626bbf506387d61d2f6e968912a5484d3b85d63b97fe3ade",
+        "status": "reverted",
+        "releaseTime": 1796563008,
+        "triedAt": 1796477964
       }
     ]
   },

@@ -109,8 +109,8 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 <h2>How it got here</h2>
 <ol class="tl">${timeline.map((x) => `<li>${x.t ? `<time>${esc(when(x.t))}</time>` : ''}${esc(x.txt)} ${x.link ?? ''}</li>`).join('')}</ol>
 
-<h2>What an agent key cannot do</h2>
-<p>Each of these was tried with ramai's own agent key on Sepolia, and reverted.</p>
+<h2>What the chain refused</h2>
+<p>Each of these was tried on Sepolia against ramai's name, and reverted. Even the human owner has to wait out the lock.</p>
 <ul class="no">${rejected}</ul>
 
 ${req ? `<h2>Waiting for the owner</h2>
