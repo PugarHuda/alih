@@ -27,7 +27,7 @@ fieldset{border:1px solid var(--rule);padding:16px 18px;margin:24px 0}legend{fon
 label{display:block;margin:6px 0}input[type=text],input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--rule);background:#fff;width:12em}
 button{font:inherit;font-weight:600;padding:9px 16px;border:0;background:var(--ink);color:var(--paper);cursor:pointer;margin-top:10px}
 button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:2px}
-table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}td.num{text-align:right}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}td.num,th.num{text-align:right}
 .verdict{font-size:22px;font-weight:800;margin:20px 0 6px}.ok{color:var(--real)}.no{color:var(--bad)}
 code,.hash{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-wrap:anywhere}
 #log{color:var(--slate);font-size:14px;min-height:1.5em}

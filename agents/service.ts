@@ -45,28 +45,33 @@ export async function brief() {
   const worst = Math.max(Math.abs(dexGap), Math.abs(nextMove));
   const risk = worst > 0.03 ? 'high' : worst > 0.01 ? 'medium' : 'low';
   return { pair: 'HBAR/USD', networkRate: network, nextNetworkRate: next, dexPrice, dexGap, nextMove, risk,
-    volatility: await volatility(),
-    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986', `${ORACLE7.name} (x402, bought by the seller)`], at: rate.timestamp };
+    volatility: await input(ORACLE7), divergence: await input(SPREAD),
+    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986', `${ORACLE7.name} (x402, bought by the seller)`, `${SPREAD.name} (x402, bought by the seller)`], at: rate.timestamp };
 }
 
-// An input bought from another team's agent: oracle7.lien.eth's last-hour HBAR-USD snapshot, 0.01 HBAR
-// over x402. Its ENS name has no payment record yet, so payTo is pinned to the account it publishes.
-// ponytail: one purchase per 10 minutes per instance; the brief still answers if oracle7 is down.
-const ORACLE7 = { name: 'oracle7.lien.eth', url: 'https://oracle7-production.up.railway.app/quote/HBAR-USD', payTo: '0.0.11716440', tinybar: 1_000_000n };
-let vol: { at: number; value: Promise<any> } | null = null;
-function volatility() {
+// Inputs bought from other teams' agents over x402, 0.01 HBAR each, both logged as costs on the HCS ledger:
+// oracle7.lien.eth's last-hour HBAR-USD snapshot, and Spread's SaucerSwap-vs-Uniswap divergence for ETH and
+// BTC (market stress across venues). Neither ENS name has a payment record, so payTo is pinned to the account
+// each publishes. ponytail: one purchase per input per 10 minutes per instance; the brief still answers if
+// either is down.
+type Input = { name: string; what: string; url: string; payTo: string; tinybar: bigint };
+const ORACLE7: Input = { name: 'oracle7.lien.eth', what: 'HBAR-USD', url: 'https://oracle7-production.up.railway.app/quote/HBAR-USD', payTo: '0.0.11716440', tinybar: 1_000_000n };
+const SPREAD: Input = { name: 'Spread', what: 'cross-venue divergence', url: 'https://spread-agent.vercel.app/signal/divergence', payTo: '0.0.11695211', tinybar: 1_000_000n };
+const bought = new Map<string, { at: number; value: Promise<any> }>();
+function input(i: Input) {
   if (!process.env.KOPI_PRIVATE_KEY) return null;
   // The slot is taken before paying, so concurrent briefs share one purchase per window.
-  if (!vol || Date.now() - vol.at >= 600_000) vol = { at: Date.now(), value: buyVolatility() };
-  return vol.value;
+  let b = bought.get(i.name);
+  if (!b || Date.now() - b.at >= 600_000) bought.set(i.name, (b = { at: Date.now(), value: buy(i) }));
+  return b.value;
 }
-async function buyVolatility() {
+async function buy(i: Input) {
   try {
-    const r = await paidFetch('KOPI', ORACLE7.url, { maxTinybar: ORACLE7.tinybar, payTo: ORACLE7.payTo });
-    if (r.tx) waitUntil(logCost('KOPI', 'kopi.alih.eth', `${ORACLE7.name} HBAR-USD`, String(ORACLE7.tinybar), r.tx, ORACLE7.payTo).catch((e) => console.error('ledger', e)));
-    return { from: ORACLE7.name, ...r.body, paidTx: r.tx };
+    const r = await paidFetch('KOPI', i.url, { maxTinybar: i.tinybar, payTo: i.payTo });
+    if (r.tx) waitUntil(logCost('KOPI', 'kopi.alih.eth', `${i.name} ${i.what}`, String(i.tinybar), r.tx, i.payTo).catch((e) => console.error('ledger', e)));
+    return { from: i.name, ...r.body, paidTx: r.tx };
   } catch (e) {
-    console.error('oracle7', e);
+    console.error(i.name, e);
     return null;
   }
 }

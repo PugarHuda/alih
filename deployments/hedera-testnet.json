@@ -102,6 +102,15 @@
       "tinybar": 1000000,
       "tx": "0.0.7162784@1796478160.484097048",
       "at": "2026-12-05T13:42Z"
+    },
+    {
+      "buyer": "kopi.alih.eth",
+      "seller": "Spread",
+      "sellerAccount": "0.0.11695211",
+      "item": "SaucerSwap vs Uniswap divergence, ETH/BTC",
+      "tinybar": 1000000,
+      "tx": "0.0.7162784@1796485021.683297033",
+      "at": "2026-12-05T15:37Z"
     }
   ],
   "builderAccounts": {
