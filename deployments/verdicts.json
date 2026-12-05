@@ -1,0 +1,79 @@
+{
+ "0": {
+  "biz": "ramai",
+  "verdictHash": "0x42382e312fa8f30054dc3c7b498f72b939b569e825a6417e2536c62ecc0bbb86",
+  "window": {
+   "from": "1796317200",
+   "to": "1796471412"
+  },
+  "hcsSequence": 6,
+  "challengeTx": "0xc03e9ace64d7a6c8828090a29093d86281f16ea87ca649a33765282b94b72db4",
+  "audit": {
+   "business": "0.0.10388560",
+   "window": {
+    "from": "1796317200",
+    "to": "1796471412"
+   },
+   "disclosed": [],
+   "payments": 30,
+   "gross": 300000000,
+   "claimed": 300000000,
+   "audited": 30000000,
+   "byPayer": [
+    {
+     "payer": "0.0.10388401",
+     "tinybar": 30000000,
+     "count": 3,
+     "status": "arm-length"
+    },
+    {
+     "payer": "0.0.11744711",
+     "tinybar": 140000000,
+     "count": 14,
+     "status": "proven-related"
+    },
+    {
+     "payer": "0.0.11744712",
+     "tinybar": 130000000,
+     "count": 13,
+     "status": "proven-related"
+    }
+   ],
+   "evidence": [
+    {
+     "type": "E1",
+     "payer": "0.0.11744711",
+     "chain": [
+      {
+       "account": "0.0.11744711",
+       "creator": "0.0.10388560",
+       "creators": [
+        "0.0.10388560"
+       ],
+       "how": "explicit",
+       "tx": "0.0.10388560-1796470818-123089794",
+       "ts": "1796470823.873329120"
+      }
+     ]
+    },
+    {
+     "type": "E1",
+     "payer": "0.0.11744712",
+     "chain": [
+      {
+       "account": "0.0.11744712",
+       "creator": "0.0.11744711",
+       "creators": [
+        "0.0.11744711"
+       ],
+       "how": "auto-create",
+       "tx": "0.0.11744711-1796470818-988906751",
+       "ts": "1796470825.254869103"
+      }
+     ]
+    }
+   ],
+   "unresolved": []
+  }
+ }
+}
