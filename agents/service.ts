@@ -10,6 +10,7 @@ import { decodePaymentResponseHeader } from '@x402/fetch';
 import { BUSINESSES, payToOf, type Biz } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
 import { waitUntil } from '@vercel/functions';
+import { dashboard } from './dashboard.ts';
 
 const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blocky402.com';
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
@@ -62,6 +63,11 @@ app.use((req, res, next) => {
 });
 app.use(paymentMiddleware(routes as any, server));
 // Free: what is for sale here and where each business is paid, read live from ENS.
+app.get('/', async (req, res, next) => {
+  // Browsers get the dashboard; agents and curl get the JSON directory below.
+  if (req.accepts(['json', 'html']) === 'html') return res.type('html').send(await dashboard());
+  next();
+});
 app.get('/', async (_req, res) => {
   const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => { console.error('payTo', biz, e); return null; }) })));
   res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, repo: 'https://github.com/PugarHuda/alih' });

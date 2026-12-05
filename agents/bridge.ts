@@ -72,6 +72,9 @@ async function run(kind: 'transfer' | 'prune', biz: string) {
   let call: { fn: string; args: any[] }, record: any;
   if (kind === 'transfer') {
     const s = await settled(biz);
+    // Only the CURRENT holder's sale moves the name: a seller that already sold cannot sell it again.
+    const [, agentNow] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node] });
+    if (getAddress(agentNow) !== s.seller) throw new Error(`seller ${s.seller} is not ${biz}'s current agent ${agentNow}`);
     const p = buyerParty(s.buyer);
     // Each reviewer derives the digest from its own reads; any mismatch means no signature.
     const digest = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'transferDigest', args: [node, p.controller, p.agent, p.payTo, s.outcome] });
@@ -80,6 +83,9 @@ async function run(kind: 'transfer' | 'prune', biz: string) {
     record = { kind, biz, hedera: { listing: Number(s.listing), seller: s.seller, buyer: s.buyer, priceUsdc: Number(s.price) / 1e6, tx: s.hederaTx, at: s.at }, to: p, outcome: s.outcome, signers: reviewers };
   } else {
     const c = await proven(biz);
+    // A verdict about an earlier owner must not prune the current one.
+    const lastSale = await settled(biz).catch(() => null);
+    if (lastSale && Number(lastSale.at) > Number(c.at)) throw new Error(`challenge ${c.challenge} predates ${biz}'s sale; it judged the previous owner`);
     const digest = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'pruneDigest', args: [node, c.outcome] });
     const sigs = await Promise.all(reviewers.map((r) => signAs(r, digest)));
     call = { fn: 'prune', args: [node, c.outcome, sigs] };

@@ -90,3 +90,9 @@ export async function disclosed(name: string) {
   for (let i = 2; i + 64 <= list.length; i += 64) out.push(await hederaAccount(getAddress('0x' + list.slice(i + 24, i + 64))));
   return out;
 }
+
+/** The agent key that currently holds <name> (AlihRegistry), i.e. the only seller a buyer should pay. */
+export async function agentOf(name: string) {
+  const [, agent] = await sep.readContract({ address: REGISTRY, abi, functionName: 'businessOf', args: [namehash(name)] });
+  return getAddress(agent);
+}

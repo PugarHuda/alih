@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { swapHbarForUsdc } from './saucer.ts';
 import { MARKET, marketAbi, bizNode, send, read, approveUsdc, pk } from './alih.ts';
 import { payToOf, type Biz } from './directory.ts';
+import { agentOf } from './ens.ts';
+import { getAddress } from 'viem';
 import { paidFetch } from './pay.ts';
 import { agent, type Role } from './hedera.ts';
 import { TOPICS, submit } from './hcs.ts';
@@ -69,6 +71,11 @@ export class AlihBuyerPolicy extends AbstractPolicy {
   protected async shouldBlockPostParamsNormalization({ normalisedParams: p }: any, method: string) {
     if (method === TOOLS.bid) {
       if (!(p.usdc > 0)) return true;
+      // The listing's seller must be whoever holds the name on ENS now; a past owner's listing sells nothing.
+      const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(p.biz)])) - 1;
+      if (listing < 0) return true;
+      const [, seller] = await read(MARKET, marketAbi, 'listings', [BigInt(listing)]);
+      if (getAddress(seller) !== (await agentOf(`${p.biz}.alih.eth`))) return true;
       if (p.usdc <= LIMITS.maxBidUsdc) return false;
       // Over the cap only with a human-approved top-up from the 2-of-2 vault covering the excess.
       return !(p.approval && (await approvedTopUp(p.approval, p.biz, p.usdc, LIMITS.maxBidUsdc)));

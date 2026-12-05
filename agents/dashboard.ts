@@ -1,0 +1,121 @@
+// The public page: what each business claims, what the audit could prove, who controls each name now
+// (read live from ENS), and the on-chain record of how it got there.
+import { sep, textOf, payTo, disclosed } from './shared/ens.ts';
+import { parseAbi, namehash, type Hex } from 'viem';
+import H from '../deployments/hedera-testnet.json' with { type: 'json' };
+import S from '../deployments/sepolia.json' with { type: 'json' };
+import V from '../deployments/verdicts.json' with { type: 'json' };
+
+const h: any = H, s: any = S, v: any = V;
+const esc = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const short = (x: string) => (x && x.length > 14 ? `${x.slice(0, 6)}…${x.slice(-4)}` : x);
+const eth = (tx: string) => `https://sepolia.etherscan.io/tx/${tx}`;
+const ethAddr = (a: string) => `https://sepolia.etherscan.io/address/${a}`;
+const hash = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`;
+const hashAcct = (a: string) => `https://hashscan.io/testnet/account/${a}`;
+const a = (href: string, text: string) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+const hbar = (t: number) => (t / 1e8).toLocaleString('en', { maximumFractionDigits: 2 });
+const when = (unix: number | string) => new Date(Number(unix) * 1000).toUTCString().replace(' GMT', ' UTC').slice(5, 22);
+const regAbi = parseAbi(['function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)']);
+
+async function live(biz: string) {
+  const name = `${biz}.alih.eth`;
+  const [b, status, pay, disc] = await Promise.all([
+    sep.readContract({ address: s.alihRegistry as Hex, abi: regAbi, functionName: 'businessOf', args: [namehash(name)] }),
+    textOf(name, 'alih.status').catch(() => ''),
+    payTo(name).catch(() => null),
+    disclosed(name).catch(() => [] as string[]),
+  ]);
+  const owner = Object.entries(s.bloxchain).find(([k, x]) => k !== 'owner' && typeof x === 'string' && (x as string).toLowerCase() === b[0].toLowerCase())?.[0];
+  return { name, controller: b[0], controlledBy: owner ? `${owner}'s Bloxchain account` : b[0].toLowerCase() === h.humanOwner.evm.toLowerCase() ? 'the human owner (Rabby)' : 'unknown', pruned: b[4] || status === 'pruned', payTo: pay, disclosed: disc };
+}
+
+export async function dashboard() {
+  const ramai = v['0'].audit;
+  const sale = s.bridge?.find((x: any) => x.kind === 'transfer');
+  const prune = s.bridge?.find((x: any) => x.kind === 'prune');
+  const fb = Object.fromEntries((h.erc8004Feedback ?? []).map((f: any) => [f.biz, f]));
+  const biz = await Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live));
+  const req = (s.bloxchain.requests ?? [])[0];
+  const max = ramai.claimed;
+  const bar = (n: number, cls: string) => `<span class="bar ${cls}" style="--w:${((n / max) * 100).toFixed(2)}%"></span>`;
+
+  const rows = biz.map((b) => `<tr>
+    <th scope="row">${esc(b.name)}${b.pruned ? ' <span class="tag pruned">pruned</span>' : ''}</th>
+    <td>${a(ethAddr(b.controller), short(b.controller))}<br><small>${esc(b.controlledBy)}</small></td>
+    <td>${b.payTo ? a(hashAcct(b.payTo), b.payTo) : '<small>none</small>'}</td>
+    <td>${b.disclosed.length ? b.disclosed.map((x) => a(hashAcct(x), x)).join('<br>') : '<small>none</small>'}</td>
+    <td class="num">${fb[b.name.split('.')[0]] ? `${(fb[b.name.split('.')[0]].auditedBps / 100).toFixed(0)}%` : '<small>n/a</small>'}</td>
+  </tr>`).join('');
+
+  const timeline = [
+    { t: v['0'].window.from, txt: 'ramai starts selling briefs over x402 on Hedera. Two wallets it created itself, H1 and H2, keep buying.' },
+    { t: v['0'].window.to, txt: `audit.alih.eth traces both wallets back to ramai through their creation records and challenges: ${ramai.payments} payments, ${hbar(ramai.claimed)} HBAR claimed, ${hbar(ramai.audited)} HBAR from outside buyers.`, link: a(hash(v['0'].challengeTx), 'challenge') },
+    { t: prune?.hedera.at, txt: "Two of three reviewers re-run the verifier and sign. ramai's bond is slashed, the buyer refunded, the scheduled sale cancelled.", link: prune && a(hash(prune.hedera.tx), 'verdict') },
+    { t: sale?.hedera.at, txt: `kopi, which passed its audit, sells to beli for ${sale?.hedera.priceUsdc} USDC. The network itself settles it when the challenge window closes.`, link: sale && a(hash(sale.hedera.tx), 'settlement') },
+    { t: null, txt: "The same quorum moves kopi.alih.eth to beli's Bloxchain account, clears kopi's disclosures and repoints payTo. The next x402 payment goes to beli.", link: sale && a(eth(sale.sepoliaTx), 'transfer on Sepolia') },
+    { t: null, txt: 'ramai.alih.eth is pruned: its agent loses its records, and the name says so.', link: prune && a(eth(prune.sepoliaTx), 'prune on Sepolia') },
+  ];
+
+  const rejected = (s.evidence?.rejected ?? []).map((r: any) => `<li><span>${esc(r.what.replace(/^agent /, "ramai's agent "))}</span> ${a(eth(r.tx), r.reason)}</li>`).join('');
+
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>alih: what agent businesses really earn</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%276%27 fill=%27%23B7791F%27/%3E%3Crect y=%2710%27 width=%275%27 height=%276%27 fill=%27%231F7A6D%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EEF1F4;--ink:#1B2733;--real:#1F7A6D;--claim:#B7791F;--slate:#6B7785;--link:#2B4FD8;--rule:#CDD4DC}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Public Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:0 auto;padding:56px 24px 80px}
+a{color:var(--link)}a:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.04;font-weight:800;letter-spacing:-.02em;margin:0 0 28px;max-width:16ch}
+h2{font-size:22px;font-weight:800;margin:64px 0 16px}
+p{max-width:68ch;overflow-wrap:anywhere}.lede{font-size:19px;color:#3A4756}
+.gap{margin:36px 0 12px;display:grid;gap:14px}
+.gap div{display:grid;grid-template-columns:9.5em 1fr;align-items:center;gap:16px}
+.gap b{font-size:15px;font-weight:600}.gap b span{display:block;font-size:28px;font-weight:800}
+.bar{display:block;height:34px;width:var(--w);border-radius:2px}
+.bar.claim{background:repeating-linear-gradient(135deg,var(--claim) 0 9px,#C99239 9px 18px)}.bar.real{background:var(--real);min-width:6px}
+@media (prefers-reduced-motion:no-preference){.bar{animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both}.bar.real{animation-delay:.5s}@keyframes grow{from{width:0}}}
+.caption{font-size:14px;color:var(--slate)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:12px 10px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-weight:600;color:var(--slate);font-size:14px}td.num{font-weight:800}small{color:var(--slate)}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:9px;background:var(--slate);color:#fff;vertical-align:2px}
+.scroll{overflow-x:auto}
+ol.tl{list-style:none;counter-reset:s;padding:0;margin:0;border-left:2px solid var(--rule)}
+ol.tl li{counter-increment:s;position:relative;padding:0 0 22px 28px}
+ol.tl li::before{content:counter(s);position:absolute;left:-13px;top:0;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+ol.tl time{display:block;font-size:13px;color:var(--slate)}
+ul.no{padding:0;list-style:none}ul.no li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--rule)}
+ul.no a{font-weight:600;overflow-wrap:anywhere}
+.pending{border-left:4px solid var(--claim);padding:4px 0 4px 16px}
+footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none}
+@media (max-width:600px){.gap div{grid-template-columns:1fr;gap:4px}body{font-size:16px}}
+</style>
+<main>
+<h1>ramai claimed ${hbar(ramai.claimed)} HBAR in sales. ${hbar(ramai.audited)} HBAR came from real buyers.</h1>
+<p class="lede">alih audits AI agent businesses on Hedera before anyone buys them. A sale is the business's ENS name: who controls it, where it gets paid, which wallets it admits it runs.</p>
+<div class="gap" role="img" aria-label="ramai: ${hbar(ramai.claimed)} HBAR claimed, ${hbar(ramai.audited)} HBAR audited">
+  <div><b>claimed<span>${hbar(ramai.claimed)} HBAR</span></b>${bar(ramai.claimed, 'claim')}</div>
+  <div><b>audited<span>${hbar(ramai.audited)} HBAR</span></b>${bar(ramai.audited, 'real')}</div>
+</div>
+<p class="caption">${ramai.payments} x402 payments to ${a(hashAcct(ramai.business), ramai.business)}. ${ramai.byPayer.filter((p: any) => p.status === 'proven-related').map((p: any) => `${a(hashAcct(p.payer), p.payer)} (${p.count} payments)`).join(' and ')} were created by ramai itself, proven from their creation records on the mirror node.</p>
+
+<h2>The businesses, read from ENS now</h2>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Controlled by</th><th>Paid to (Hedera)</th><th>Disclosed accounts</th><th>Audited share</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p class="caption">Audited share is the ERC-8004 reputation feedback audit.alih.eth posted on Hedera.</p>
+
+<h2>How it got here</h2>
+<ol class="tl">${timeline.map((x) => `<li>${x.t ? `<time>${esc(when(x.t))}</time>` : ''}${esc(x.txt)} ${x.link ?? ''}</li>`).join('')}</ol>
+
+<h2>What an agent key cannot do</h2>
+<p>Each of these was tried with ramai's own agent key on Sepolia, and reverted.</p>
+<ul class="no">${rejected}</ul>
+
+${req ? `<h2>Waiting for the owner</h2>
+<div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}
+
+<footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
+</main></html>`;
+}
