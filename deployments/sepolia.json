@@ -28,7 +28,18 @@
     "ramai": "0xf0fc1b5bE2396Ea225E5cf3063657F42E0D01A0c",
     "beli": "0x6297709bD532D48b44038685edF37b837b5B4722",
     "owner": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
-    "note": "predictClone(owner, owner, index, 0): minted by the owner"
+    "note": "predictClone(owner, owner, index, 0): minted by the owner",
+    "probe": {
+      "account": "0xaC15356025DF31086c2ad6a5a67b832E6808Ef98",
+      "owner": "ops (probe only, not a business controller)",
+      "mint": "0x4e9e7ffbb7badb107da9e8a47602b24d00e1854af26c5dbae9203c5ab5b302af",
+      "mintGasUsed": 76522455,
+      "guardBatch": "0x0d84789bfd1475f3dc86f8c3937666507abed057a3f6f1c96a84b97275e564f9",
+      "guardGasUsed": 13346218,
+      "roleBatch": "0x2033cded1414c6fb3e7b943972e029a573512dd262835d2eee9181dc521942ac",
+      "roleGasUsed": 18675286,
+      "note": "Sepolia Glamsterdam repricing: the documented 16,777,216 mint limit no longer fits"
+    }
   },
   "businesses": {
     "kopi": {
