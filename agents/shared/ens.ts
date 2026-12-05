@@ -1,6 +1,6 @@
 // Live ENSv2 reads (Sepolia) through UniversalResolverV2. Nothing is cached: when a business changes
 // hands, the next read follows the name.
-import { readFileSync } from 'node:fs';
+import sepoliaDeploy from '../../deployments/sepolia.json' with { type: 'json' };
 import { createPublicClient, http, parseAbi, encodeFunctionData, decodeFunctionResult, namehash, toHex, getAddress, zeroAddress, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { packetToBytes } from 'viem/ens';
@@ -44,7 +44,7 @@ export function from7930(v: Hex): { chainId: number; address: Hex } {
   return { chainId, address: getAddress('0x' + b.slice(off + 2, off + 42)) };
 }
 
-const REGISTRY = JSON.parse(readFileSync(new URL('../../deployments/sepolia.json', import.meta.url), 'utf8')).alihRegistry as Hex;
+const REGISTRY = (sepoliaDeploy as any).alihRegistry as Hex;
 async function resolverOf(name: string) {
   const [, , resolver] = await sep.readContract({ address: REGISTRY, abi, functionName: 'businessOf', args: [namehash(name)] });
   if (resolver === zeroAddress) throw new Error(`${name} is not an alih business`);

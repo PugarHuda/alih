@@ -1,0 +1,7 @@
+.env*
+contracts/
+scripts/
+.scratch/
+.claude/
+.playwright-mcp/
+*.md

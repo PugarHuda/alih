@@ -9,9 +9,10 @@ import { paymentMiddleware } from '@x402/express';
 import { decodePaymentResponseHeader } from '@x402/fetch';
 import { BUSINESSES, payToOf, type Biz } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
+import { waitUntil } from '@vercel/functions';
 
 const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blocky402.com';
-const ORIGIN = process.env.PUBLIC_ORIGIN ?? 'http://localhost:4021';
+const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
 export const PRICE_TINYBAR = '10000000'; // 0.1 HBAR
 
 /**
@@ -53,12 +54,18 @@ app.use((req, res, next) => {
     const header = res.getHeader('PAYMENT-RESPONSE') ?? res.getHeader('X-PAYMENT-RESPONSE');
     if (!header) return;
     const s = decodePaymentResponseHeader(String(header));
-    submit(TOPICS.ledger, biz.toUpperCase() as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: PRICE_TINYBAR, payer: s.payer, tx: s.transaction, item: 'brief' })
-      .catch((e) => console.error('ledger', e));
+    // waitUntil keeps a Vercel function alive until the write lands; locally it is a no-op.
+    waitUntil(submit(TOPICS.ledger, biz.toUpperCase() as any, { v: 1, biz: `${biz}.alih.eth`, kind: 'revenue', asset: 'HBAR', tinybar: PRICE_TINYBAR, payer: s.payer, tx: s.transaction, item: 'brief' })
+      .catch((e) => console.error('ledger', e)));
   });
   next();
 });
 app.use(paymentMiddleware(routes as any, server));
+// Free: what is for sale here and where each business is paid, read live from ENS.
+app.get('/', async (_req, res) => {
+  const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => `unresolved: ${e.message}`) })));
+  res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, repo: 'https://github.com/PugarHuda/alih' });
+});
 for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (_req, res) => res.json({ business: `${biz}.alih.eth`, ...(await brief()) }));
 
 if (import.meta.main) app.listen(4021, () => console.log('alih businesses on :4021'));
