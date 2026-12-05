@@ -84,7 +84,11 @@ while (S.ownSales.length < 2 && Date.now() / 1000 < end - 30) {
     const r = await paidFetch('AUDIT', 'https://alih-sooty.vercel.app/kopi/v1/brief');
     S.ownSales.push(r.tx); save();
     console.log('own sale', r.tx);
-  } catch (e: any) { console.log('sale failed, retrying:', String(e?.message ?? e).slice(0, 120)); await sleep(5_000); }
+  } catch (e: any) {
+    if (e?.settledTx) { S.ownSales.push(e.settledTx); save(); console.log('own sale (settled despite the error)', e.settledTx); continue; }
+    if (/do not retry/.test(e?.message ?? '')) throw e;
+    console.log('sale failed, retrying:', String(e?.message ?? e).slice(0, 120)); await sleep(5_000);
+  }
 }
 
 if (l[4] === 3) {

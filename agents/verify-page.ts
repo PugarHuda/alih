@@ -6,10 +6,13 @@ import { BUILDER } from './shared/books.ts';
 
 const court = (V as any)['0'];
 const e = (H as any).v2?.demo?.verdict;
+const e2 = (H as any).v2?.round2?.verdict;
 export const PRESETS = [
   { id: 'ramai', label: "ramai's court verdict (challenge 0, proven)", opts: { business: court.audit.business, disclosed: [], from: court.window.from, to: court.window.to }, expect: court.verdictHash,
     signed: 'signed by two of three reviewers on AlihCourt' },
   ...(e ? [{ id: 'kopi-earnout', label: "kopi's earn-out verdict (AlihMarket2)", opts: { business: e.business, disclosed: Object.keys(BUILDER).filter((x) => x !== e.business), from: e.from, to: e.to, method: 'alih-2' }, expect: e.verdictHash,
+    signed: 'signed by two of three reviewers on AlihMarket2' }] : []),
+  ...(e2 ? [{ id: 'kopi-earnout-2', label: "kopi's second earn-out verdict (beli bought it back)", opts: { business: e2.business, disclosed: Object.keys(BUILDER).filter((x) => x !== e2.business), from: e2.from, to: e2.to, method: 'alih-2' }, expect: e2.verdictHash,
     signed: 'signed by two of three reviewers on AlihMarket2' }] : []),
 ];
 

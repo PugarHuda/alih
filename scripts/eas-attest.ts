@@ -56,6 +56,11 @@ if (e && HED.v2.demo.resolve) {
   verdicts.push({ key: 'earnout-kopi', biz: 'kopi', hederaAccount: e.business, from: e.from, to: e.to, claimed: e.claimed, audited: e.audited,
     verdictHash: e.verdictHash, kind: 'AlihMarket2 earn-out', hederaTx: HED.v2.demo.resolve.tx });
 }
+const e2 = HED.v2?.round2?.verdict;
+if (e2 && HED.v2.round2.resolve) {
+  verdicts.push({ key: 'earnout-kopi-2', biz: 'kopi', hederaAccount: e2.business, from: e2.from, to: e2.to, claimed: e2.claimed, audited: e2.audited,
+    verdictHash: e2.verdictHash, kind: 'AlihMarket2 earn-out (beli bought back)', hederaTx: HED.v2.round2.resolve.tx });
+}
 
 for (const v of verdicts) {
   if (S.eas.attestations[v.key]) continue;

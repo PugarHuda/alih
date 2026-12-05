@@ -190,7 +190,8 @@
       "resolve": {
         "tx": "0x51077261fa1971fcaca495aea21ec911f09f1a19bc6d06732a7809238888591d",
         "at": "1796482202.227728023"
-      }
+      },
+      "sellerUnbond": "0x9d0d303fb65e65c2641499299831e612f743c184d184404216741de4c364660a"
     },
     "attempts": [
       {
@@ -274,6 +275,88 @@
     "ids": {
       "AlihCourt2": "0.0.11747146",
       "AlihMarket2": "0.0.11747148"
+    },
+    "round2": {
+      "approveCourt": {
+        "tx": "0x88bf2aee444f294e913e8007a745129a87226884ee9e00b98e98b2a91704811b",
+        "at": "1796487235.186928104"
+      },
+      "bond": {
+        "tx": "0x650b202315f4a439fbc967689c26f82a1755507ea88ef58a9cde45c3bfefa21a",
+        "at": "1796487269.567054264"
+      },
+      "list": {
+        "tx": "0x9b8394adc3d02c8df14d9d32b4bf7df3d480e4df7e0b0a0cf4c8a73594f91e96",
+        "at": "1796487276.647188569",
+        "listing": "1"
+      },
+      "beliDecision": {
+        "agent": "beli",
+        "action": "bid",
+        "biz": "kopi",
+        "business": "0.0.11685553",
+        "claimedHbar": 0.15,
+        "auditedHbar": 0.05,
+        "share": 0.3333333333333333,
+        "usdcPerHbar": 1.751902,
+        "priceUsdc": 0.131392,
+        "auditHash": "0x5dd8ed8a6de3c9ee38fe1a500810475b43eef54bc64e7a623b10aeb1508b5646",
+        "method": "alih-2",
+        "evidence": 1,
+        "concentration": {
+          "payers": 1,
+          "topShare": 1,
+          "hhi": 10000
+        },
+        "concentrationFactor": 0.5,
+        "policy": {
+          "multiple": 3,
+          "maxBidUsdc": 10,
+          "maxSlippageBps": 100,
+          "minAuditedShare": 0.5
+        },
+        "opinion": {
+          "by": "rhizo",
+          "model": "nvidia/nemotron-3-super-120b",
+          "paidTx": "0.0.7162784@1796487293.714836307",
+          "action": "bid",
+          "maxUsdc": 0.131392,
+          "rationale": "The business shows strong concentration with 100% HHI and 33.3% audited share, indicating clear ownership. At $1.75 per Hbar, the proposed price of $0.13 USDC appears reasonable given the limited but proven customer base."
+        },
+        "note": "only 33% of claimed revenue is arm's-length; bidding on that part only",
+        "status": "SUCCESS",
+        "tx": "0xd2d52e8db3fdf5280b4a131621c4d217c14448c85b0197c4a6f5e8d772a203eb",
+        "market": "v2",
+        "listing": 1,
+        "bidId": 1
+      },
+      "accept": {
+        "tx": "0xebd8837f372cbb1a0cbc5502a0ba65850bd12ee082ba75493a5296f076e8d0c6",
+        "at": "1796487327.028934328"
+      },
+      "armDefault": {
+        "tx": "0x6ad785e77192cd0d18f12a5b753d02d3981a3762ecee632976d715a4749e7b80",
+        "at": "1796487333.107010354"
+      },
+      "settleAt": "1796487446",
+      "settleSchedule": "0x0000000000000000000000000000000000B343d3",
+      "defaultSchedule": "0x0000000000000000000000000000000000b343d5",
+      "holdback": "32848",
+      "price": "131392",
+      "claimTinybar": "5000000",
+      "verdict": {
+        "business": "0.0.11685553",
+        "from": "1796487446",
+        "to": "1796487746",
+        "claimed": 0,
+        "audited": 0,
+        "payments": 0,
+        "verdictHash": "0x61547de516c8aa25965e38de5275ea1b1fe333742ec9a7b88d62f4af226796e2"
+      },
+      "resolve": {
+        "tx": "0x8552ae3c17e356b60f35e8434acfb1bea9bc0f6622cbb66cda02f375cef76a61",
+        "at": "1796487762.689338223"
+      }
     }
   },
   "erc8004Validation": {

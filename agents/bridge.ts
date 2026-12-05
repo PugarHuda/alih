@@ -120,6 +120,7 @@ async function run(kind: 'transfer' | 'transfer2' | 'prune', biz: string) {
   record.sepoliaTx = hash;
   // Read at the receipt's block: a load-balanced RPC can still answer from the block before it.
   const [controller, agentAddr, , accounts, pruned] = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'businessOf', args: [node], blockNumber: rx.blockNumber });
+  if (kind !== 'prune') await new Promise((r) => setTimeout(r, 20_000)); // the resolver read below has no block pin; let the RPC catch up
   record.after = { controller, agent: agentAddr, accounts, pruned, payTo: kind !== 'prune' ? await payTo(`${biz}.alih.eth`).catch(() => null) : undefined };
   const n = JSON.parse(readFileSync(OUT, 'utf8'));
   (n.bridge ??= []).push(record);

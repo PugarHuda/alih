@@ -8,11 +8,22 @@ import { swapHbarForUsdc } from './saucer.ts';
 import { MARKET, marketAbi, bizNode, send, read, approveUsdc, pk } from './alih.ts';
 import { payToOf, type Biz } from './directory.ts';
 import { agentOf } from './ens.ts';
-import { getAddress } from 'viem';
+
 import { paidFetch } from './pay.ts';
 import { agent, type Role } from './hedera.ts';
 import { TOPICS, submit } from './hcs.ts';
 import { approvedTopUp, markUsed } from './vault.ts';
+import { parseAbi, getAddress, type Hex } from 'viem';
+import H from '../../deployments/hedera-testnet.json' with { type: 'json' };
+
+// AlihMarket2 (earn-out). Same bid/activeListing; its listings carry the earn-out fields after seller.
+const MARKET2 = (H as any).v2.AlihMarket2 as Hex;
+const market2Abi = parseAbi([
+  'function bid(uint256 listing, uint256 amount) returns (uint256)',
+  'function activeListing(bytes32) view returns (uint256)',
+  'function listings(uint256) view returns (bytes32 biz, address seller, uint64 window, uint64 earnout, uint8 state, uint256 claimTinybar, uint256 acceptedBid, uint256 settleAt, uint256 holdback, address settleSchedule, address defaultSchedule)',
+]);
+const marketOf = (m?: string) => (m === 'v2' ? { address: MARKET2, abi: market2Abi } : { address: MARKET as Hex, abi: marketAbi });
 
 export const LIMITS = { maxBidUsdc: Number(process.env.ALIH_MAX_BID_USDC ?? 10), maxSwapHbar: 10, maxSlippageBps: 100 };
 export const TOOLS = { swap: 'alih_swap_hbar_for_usdc_tool', bid: 'alih_bid_tool', pay: 'alih_pay_x402_tool' };
@@ -37,17 +48,18 @@ class SwapTool extends AlihTool {
 
 class BidTool extends AlihTool {
   method = TOOLS.bid; name = 'Bid on an alih business';
-  description = 'Escrow a USDC bid on the active AlihMarket listing of <biz>.alih.eth';
-  parameters = z.object({ biz: z.string(), usdc: z.number().positive(), approval: z.string().regex(/^0\.0\.\d+$/).optional() });
-  async coreAction(p: { biz: string; usdc: number }) {
-    const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(p.biz)])) - 1;
+  description = 'Escrow a USDC bid on the active AlihMarket (v1) or AlihMarket2 (v2, earn-out) listing of <biz>.alih.eth';
+  parameters = z.object({ biz: z.string(), usdc: z.number().positive(), approval: z.string().regex(/^0\.0\.\d+$/).optional(), market: z.enum(['v1', 'v2']).optional() });
+  async coreAction(p: { biz: string; usdc: number; market?: string }) {
+    const m = marketOf(p.market);
+    const listing = Number(await read(m.address, m.abi, 'activeListing', [bizNode(p.biz)])) - 1;
     if (listing < 0) throw new Error(`${p.biz} is not listed`);
     const amount = BigInt(Math.round(p.usdc * 1e6));
-    await approveUsdc(this.role, MARKET, amount);
-    const r = await send(this.role, MARKET, marketAbi, 'bid', [BigInt(listing), amount]);
+    await approveUsdc(this.role, m.address, amount);
+    const r = await send(this.role, m.address, m.abi, 'bid', [BigInt(listing), amount]);
     if (p.approval) markUsed(p.approval);
     const log = (r.rx as any).logs?.find((l: any) => l.topics?.length === 4);
-    return { raw: { status: 'SUCCESS', tx: r.hash, listing, bidId: log ? Number(BigInt(log.topics[1])) : null }, humanMessage: `bid ${p.usdc} USDC on ${p.biz}` };
+    return { raw: { status: 'SUCCESS', tx: r.hash, market: p.market ?? 'v1', listing, bidId: log ? Number(BigInt(log.topics[1])) : null }, humanMessage: `bid ${p.usdc} USDC on ${p.biz}` };
   }
 }
 
@@ -72,9 +84,13 @@ export class AlihBuyerPolicy extends AbstractPolicy {
     if (method === TOOLS.bid) {
       if (!(p.usdc > 0)) return true;
       // The listing's seller must be whoever holds the name on ENS now; a past owner's listing sells nothing.
-      const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(p.biz)])) - 1;
+      const m = marketOf(p.market);
+      const listing = Number(await read(m.address, m.abi, 'activeListing', [bizNode(p.biz)])) - 1;
       if (listing < 0) return true;
-      const [, seller] = await read(MARKET, marketAbi, 'listings', [BigInt(listing)]);
+      const l = await read(m.address, m.abi, 'listings', [BigInt(listing)]);
+      const seller = l[1];
+      // v2: only an open listing (state Listed) takes bids; the contract says so too, the policy says it first.
+      if (p.market === 'v2' && Number(l[4]) !== 1) return true;
       const holder = await agentOf(`${p.biz}.alih.eth`);
       if (!holder || getAddress(seller) !== holder) return true;
       if (p.usdc <= LIMITS.maxBidUsdc) return false;

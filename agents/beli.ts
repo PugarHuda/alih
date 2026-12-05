@@ -11,6 +11,7 @@ import { parseAbiItem, keccak256, toHex } from 'viem';
 import { usdcBalance, pk, MARKET, bizNode, read, marketAbi } from './shared/alih.ts';
 import { sep } from './shared/ens.ts';
 import SEPOLIA from '../deployments/sepolia.json' with { type: 'json' };
+import HEDERA from '../deployments/hedera-testnet.json' with { type: 'json' };
 import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
 import { proposeTopUp, topUpMemo, excessOver, approvedTopUp } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
@@ -42,7 +43,12 @@ export async function value(biz: string) {
 }
 
 const MIRROR = 'https://testnet.mirrornode.hedera.com/api/v1';
-const LISTED = keccak256(toHex('Listed(uint256,bytes32,address,uint256)'));
+// The two markets: v1 AlihMarket, v2 AlihMarket2 (earn-out). Same activeListing; different Listed event.
+const MARKETS = {
+  v1: { address: MARKET as string, listed: keccak256(toHex('Listed(uint256,bytes32,address,uint256)')) },
+  v2: { address: (HEDERA as any).v2.AlihMarket2 as string, listed: keccak256(toHex('Listed(uint256,bytes32,address,uint256,uint256,uint256)')) },
+};
+type Market = keyof typeof MARKETS;
 
 /** Sepolia block at or after unix time `t` (binary search). */
 async function blockAt(t: number) {
@@ -57,10 +63,11 @@ async function blockAt(t: number) {
 
 /** Listing lock: what the seller changed on its ENS name since it listed. A business that drops a disclosed
  *  account or moves where it is paid while it is for sale is changing the books the buyer is pricing. */
-export async function changedSinceListing(biz: string) {
+export async function changedSinceListing(biz: string, market: Market = 'v1') {
+  const M = MARKETS[market];
   const node = bizNode(biz);
-  if (!(await read(MARKET, marketAbi, 'activeListing', [node]))) return { listedAt: null, changes: [] };
-  const logs = (await (await fetch(`${MIRROR}/contracts/${MARKET}/results/logs?topic0=${LISTED}&topic2=${node}&timestamp=gte:${SINCE}&timestamp=lte:${Math.floor(Date.now() / 1000)}&order=desc&limit=1`)).json()).logs ?? [];
+  if (!(await read(M.address as any, marketAbi, 'activeListing', [node]))) return { listedAt: null, changes: [] };
+  const logs = (await (await fetch(`${MIRROR}/contracts/${M.address}/results/logs?topic0=${M.listed}&topic2=${node}&timestamp=gte:${SINCE}&timestamp=lte:${Math.floor(Date.now() / 1000)}&order=desc&limit=1`)).json()).logs ?? [];
   // Listed now but no Listed event found: fail closed rather than skip the check.
   if (!logs.length) throw new Error(`listing lock: ${biz} is listed but its Listed event was not found`);
   const listedAt = Math.floor(Number(logs[0].timestamp));
@@ -74,8 +81,8 @@ export async function changedSinceListing(biz: string) {
   return { listedAt, changes: changes.map((l: any) => ({ event: l.eventName, tx: l.transactionHash, block: String(l.blockNumber) })) };
 }
 
-export async function bid(biz: string, approval?: string) {
-  const lock = await changedSinceListing(biz);
+export async function bid(biz: string, approval?: string, market: Market = 'v1') {
+  const lock = await changedSinceListing(biz, market);
   if (lock.changes.length) {
     const d = { agent: 'beli', action: 'pass', biz, reason: 'listing lock: the seller changed its ENS disclosures or payTo after listing', ...lock };
     await log(d);
@@ -114,7 +121,7 @@ export async function bid(biz: string, approval?: string) {
     const s = await runTool('BELI', TOOLS.swap, { hbar, slippageBps: POLICY.maxSlippageBps });
     decision.swap = s.raw;
   }
-  const r = await runTool('BELI', TOOLS.bid, { biz, usdc: v.priceUsdc, approval });
+  const r = await runTool('BELI', TOOLS.bid, { biz, usdc: v.priceUsdc, approval, market });
   if (r.raw.status === 'ERROR') {
     if (!String(r.raw.error).includes('blocked by policy') || v.priceUsdc <= POLICY.maxBidUsdc) throw new Error(r.raw.error);
     // Blocked: propose the excess from the 2-of-2 vault. Only a human ScheduleSign releases it.
@@ -155,7 +162,8 @@ async function log(d: object) {
 if (import.meta.main) {
   const [cmd, biz] = process.argv.slice(2);
   if (cmd === 'value') console.log(await value(biz));
-  else if (cmd === 'bid') console.log(await bid(biz, process.argv[4]));
+  // node agents/beli.ts bid <biz> [approval 0.0.N] [--v2]
+  else if (cmd === 'bid') { const rest = process.argv.slice(4); console.log(await bid(biz, rest.find((x) => /^0\.0\.\d+$/.test(x)), rest.includes('--v2') ? 'v2' : 'v1')); }
   else console.log('usage: value <biz> | bid <biz>');
   process.exit(0);
 }
