@@ -19,6 +19,7 @@ const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blo
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
 export const PRICE_TINYBAR = '10000000'; // 0.1 HBAR
 export const AUDIT_PRICE_TINYBAR = '5000000'; // 0.05 HBAR
+const MAX_MIRROR_READS = 400; // ramai's whole audit needs far fewer
 
 /**
  * The brief: HBAR/USD from two Hedera mainnet sources that need no key. The network's own exchange
@@ -45,19 +46,22 @@ export async function brief() {
 // over x402. Its ENS name has no payment record yet, so payTo is pinned to the account it publishes.
 // ponytail: one purchase per 10 minutes per instance; the brief still answers if oracle7 is down.
 const ORACLE7 = { name: 'oracle7.lien.eth', url: 'https://oracle7-production.up.railway.app/quote/HBAR-USD', payTo: '0.0.11716440', tinybar: 1_000_000n };
-let vol: { at: number; value: any } | null = null;
-async function volatility() {
-  if (vol && Date.now() - vol.at < 600_000) return vol.value;
+let vol: { at: number; value: Promise<any> } | null = null;
+function volatility() {
   if (!process.env.KOPI_PRIVATE_KEY) return null;
+  // The slot is taken before paying, so concurrent briefs share one purchase per window.
+  if (!vol || Date.now() - vol.at >= 600_000) vol = { at: Date.now(), value: buyVolatility() };
+  return vol.value;
+}
+async function buyVolatility() {
   try {
     const r = await paidFetch('KOPI', ORACLE7.url, { maxTinybar: ORACLE7.tinybar, payTo: ORACLE7.payTo });
-    vol = { at: Date.now(), value: { from: ORACLE7.name, ...r.body, paidTx: r.tx } };
     if (r.tx) waitUntil(logCost('KOPI', 'kopi.alih.eth', `${ORACLE7.name} HBAR-USD`, String(ORACLE7.tinybar), r.tx, ORACLE7.payTo).catch((e) => console.error('ledger', e)));
+    return { from: ORACLE7.name, ...r.body, paidTx: r.tx };
   } catch (e) {
     console.error('oracle7', e);
-    vol = { at: Date.now(), value: null };
+    return null;
   }
-  return vol.value;
 }
 
 const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register('hedera:*', new ExactHederaScheme({}));
@@ -150,10 +154,14 @@ app.get('/audit/v1/pnl', async (req, res) => {
     // A name supplies the account (its payment-preference) and the accounts it disclosed (ENSIP-28).
     const business = account ?? await payTo(name);
     const to = Math.floor(Date.now() / 1000);
-    const a = await Promise.race([
-      audit(mirror(), { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to) }),
-      new Promise<never>((_, j) => setTimeout(() => j(new Error('audit took over 120 s')), 120_000)),
-    ]);
+    // Every mirror read checks one deadline and one budget, so an audit that gives up stops working.
+    const get = mirror(), deadline = Date.now() + 120_000;
+    let reads = 0;
+    const bounded = (path: string) => {
+      if (Date.now() > deadline || ++reads > MAX_MIRROR_READS) throw new Error('audit over its time or read budget');
+      return get(path);
+    };
+    const a = await audit(bounded, { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to) });
     // An error status means x402 does not settle: the caller pays only for a finished audit.
     res.json({ name: name ?? null, ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash: hashOf(a) });
   } catch (e) {
