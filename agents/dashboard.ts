@@ -48,7 +48,14 @@ export async function dashboard() {
     <td>${a(ethAddr(b.controller), short(b.controller))}<br><small>${esc(b.controlledBy)}</small></td>
     <td>${b.payTo ? a(hashAcct(b.payTo), b.payTo) : '<small>none</small>'}</td>
     <td>${b.disclosed.length ? b.disclosed.map((x) => a(hashAcct(x), x)).join('<br>') : '<small>none</small>'}</td>
-    <td class="num">${fb[b.name.split('.')[0]] ? `${(fb[b.name.split('.')[0]].auditedBps / 100).toFixed(0)}%` : '<small>n/a</small>'}</td>
+    <td class="num">${(() => {
+      const k = b.name.split('.')[0], f = fb[k];
+      if (!f) return '<small>n/a</small>';
+      // One number, four places it can be checked: ERC-8004 reputation and validation on Hedera, EAS on Sepolia, your browser.
+      const v = h.erc8004Validation?.rows?.[k], e = Object.values<any>(s.eas?.attestations ?? {}).find((x) => x.biz === k && x.verdictHash === f.verdictHash);
+      const proofs = [a(hash(f.tx), 'reputation'), v && a(hash(v.responseTx), 'validation'), e && a(`https://sepolia.easscan.org/attestation/view/${e.uid}`, 'EAS'), k === 'ramai' && a('/verify', 'verify')].filter(Boolean);
+      return `${(f.auditedBps / 100).toFixed(0)}%<br><small>${proofs.join(' ')}</small>`;
+    })()}</td>
   </tr>`).join('');
 
   const timeline = [
