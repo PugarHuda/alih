@@ -1,0 +1,12 @@
+{
+  "name": "alih",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test verifier/*.test.ts"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "^2.91.0",
+    "viem": "^2.58.10"
+  }
+}

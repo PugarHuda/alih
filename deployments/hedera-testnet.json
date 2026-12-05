@@ -1,0 +1,14 @@
+{
+  "network": "hedera:testnet",
+  "spikes": {
+    "SPIKE-5 HIP-1215": {
+      "result": "pass: the network calls the contract back by itself, but the scheduling contract pays the execution fee",
+      "unfunded": { "contract": "0xcDB7D2ac9f61A885ce43b7600b15d446378e806A", "schedule": "0.0.11744575", "outcome": "INSUFFICIENT_PAYER_BALANCE" },
+      "funded":   { "contract": "0xE9865b29e75ba54cF21dd379C9d0F327d6FBF980", "pingTx": "0x4330fad48475726d7d3af3d144e083d0f22c0d34ae14f6ec6f1b31f2941a23e6" }
+    },
+    "SPIKE-6 SaucerSwap": {
+      "result": "pass: quote 1 HBAR = 1.813693 USDC, exactInput+refundETH multicall with amountOutMinimum",
+      "swapTx": "0xea969b31d7249f0cb6a148dc6e13c39b7883a7da921715b16b85207e547196a9"
+    }
+  }
+}
