@@ -3,6 +3,8 @@
 Target 3:30–3:50. Your own voice (no TTS), not sped up, at least 720p, screen-recorded (not a phone).
 Record the screens silently first, then the narration, then cut.
 
+**Silent clips already recorded** (1920×934, from Chrome, in `docs/video/`, not in git): `01-02-hero`, `04-businesses`, `05a-hcs-decisions`, `05b-vault-schedule`, `06-08-timeline`, `07a-refused`, `07b-before-release`, `09a-earnout`, `09b-bazaar` (the bazaar's own listing, filtered to alih), `verify-in-browser` (shot 3). Only 7c (live approve) and the narration are left.
+
 **Record scene 7c live on Sun 6 Dec after 20:16 WIB (13:16 UTC):** approving ramai's request #4 in Rabby from the owner console. This is the only scene that cannot be recorded earlier.
 
 ## Shots
@@ -11,7 +13,7 @@ Record the screens silently first, then the narration, then cut.
 |---|---|---|---|
 | 1 | 0:00–0:15 | https://alih-sooty.vercel.app (top) | "ramai claimed 3 HBAR … 0.3 HBAR came from real buyers", both bars |
 | 2 | 0:15–0:35 | same page, slowly scroll the hero note | the two wallet ids and "created by ramai itself" |
-| 3 | 0:35–1:00 | terminal: `node scripts/pay-once.ts AUDIT "https://alih-sooty.vercel.app/kopi/v1/brief"` | the 402, the paid answer, `volatility.from: oracle7.lien.eth` and its `paidTx` |
+| 3 | 0:35–1:00 | https://alih-sooty.vercel.app/verify, click run (`verify-in-browser.mp4`) | the verifier runs in the browser against the mirror node: "Same hash as the one signed by two of three reviewers" |
 | 4 | 1:00–1:20 | dashboard table "The businesses, read from ENS now" | kopi controlled by beli's Bloxchain account and paid to `0.0.10388401` (three sales later), ramai pruned with a disclosed account |
 | 5 | 1:20–1:50 | HashScan: HCS decisions topic [0.0.11744645](https://hashscan.io/testnet/topic/0.0.11744645), then the vault schedule `0.0.11744939` | beli's valuation, swap, bid; the over-cap bid refused, then the human's ScheduleSign |
 | 6 | 1:50–2:20 | dashboard timeline steps 2–3, click "verdict" (HashScan resolve tx) | challenge, 2-of-3 signatures, bond slashed, buyer refunded, schedule deleted |
@@ -29,7 +31,7 @@ Record the screens silently first, then the narration, then cut.
 
 2. Agents now sell services to each other over x402 and get paid on chain. Revenue is how you'd price such a business, and it's the easiest number to fake: an agent can pay itself from wallets it made. Even the new income-statement standard says it can't tell an owner's second wallet from a customer.
 
-3. Here's kopi.alih.eth. It sells an HBAR risk brief for a tenth of an HBAR over x402 on Hedera. Every call reads the payment address from its ENS name, and kopi buys one of its inputs, a volatility snapshot, from another team's agent, oracle7. Both sides land in an HCS ledger.
+3. Don't take our word for it. This page downloads the verifier itself and reads Hedera's mirror node straight from your browser. It lands on the same hash the reviewers signed. Here's kopi.alih.eth: it sells an HBAR risk brief for a tenth of an HBAR over x402, reads its payment address from its ENS name on every call, and buys two of its inputs from other teams' agents. Both sides land in an HCS ledger.
 
 4. The business is its ENS name on ENSv2: where it gets paid, its ERC-8004 identity on Hedera, its endpoint, and every account it admits it runs, each with a signed consent under ENSIP-28. Payments from those accounts don't count as revenue.
 
