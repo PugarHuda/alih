@@ -6,9 +6,10 @@
 //   node agents/audit.ts sign <REVIEWER> <id> <proven>   a reviewer re-runs the verifier and signs
 //   node agents/audit.ts resolve <id> <proven> <sig> <sig> [sig]
 import { privateKeyToAccount } from 'viem/accounts';
+import { keccak256, toBytes } from 'viem';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { audit as runAudit, mirror, hashOf } from '../verifier/pnl.ts';
-import { quote, swapHbarForUsdc } from './shared/saucer.ts';
+import { checkedPrice, swapHbarForUsdc } from './shared/saucer.ts';
 import { COURT, courtAbi, bizNode, send, read, usdcBalance, approveUsdc, pk, signVerdict } from './shared/alih.ts';
 import { accountOf, disclosedOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
@@ -16,6 +17,8 @@ import { SINCE } from './beli.ts';
 
 process.loadEnvFile(new URL('../.env.ops', import.meta.url));
 const VERDICTS = new URL('../deployments/verdicts.json', import.meta.url);
+const MAX_DEPOSIT_SWAP_TINYBAR = 200_000_000n; // 2 HBAR
+const CHALLENGED = keccak256(toBytes('Challenged(uint256,bytes32,address,string,bytes32)'));
 
 export async function run(biz: string, to = String(Math.floor(Date.now() / 1000))) {
   const business = await accountOf(biz);
@@ -33,14 +36,18 @@ export async function challenge(biz: string) {
   const me = privateKeyToAccount(pk('AUDIT')).address;
   const deposit = 500_000n;
   if ((await usdcBalance(me)) < deposit) {
-    const tinybar = (deposit * 100_000_000n * 105n) / ((await quote(100_000_000n)) * 100n);
+    const { ref } = await checkedPrice(); // TWAP-checked
+    const tinybar = (deposit * 100_000_000n * 105n) / (ref * 100n);
+    if (ref === 0n || tinybar > MAX_DEPOSIT_SWAP_TINYBAR) throw new Error(`deposit swap of ${tinybar} tinybar is over the cap`);
     const s = await swapHbarForUsdc(pk('AUDIT'), tinybar, 100);
     console.log('swap for deposit', s.hash);
   }
   await approveUsdc('AUDIT', COURT, deposit);
-  const id = await read(COURT, courtAbi, 'challengeCount');
   const payers = a.evidence.map((e) => e.payer).join(',');
   const r = await send('AUDIT', COURT, courtAbi, 'challenge', [bizNode(biz), payers, hash]);
+  // The id is the one the court emitted for this transaction, not a count read before it.
+  const ev = (r.rx as any).logs.find((l: any) => l.topics?.[0] === CHALLENGED);
+  const id = BigInt(ev.topics[1]);
   // Keep the exact verdict, so reviewers re-run the verifier over the same window.
   const all = existsSync(VERDICTS) ? JSON.parse(readFileSync(VERDICTS, 'utf8')) : {};
   all[String(id)] = { biz, verdictHash: hash, window: a.window, hcsSequence: seq, challengeTx: r.hash, audit: a };
@@ -53,7 +60,10 @@ export async function challenge(biz: string) {
 export async function sign(reviewer: string, id: bigint, proven: boolean) {
   const v = JSON.parse(readFileSync(VERDICTS, 'utf8'))[String(id)];
   const { a, hash } = await run(v.biz, v.window.to);
-  if (hash !== v.verdictHash) throw new Error(`verifier disagrees: ${hash} != ${v.verdictHash}`);
+  // The digest signed commits to what is ON CHAIN for this id, so check that, not just the local file.
+  const [onBiz, , onHash] = await read(COURT, courtAbi, 'challenges', [id]);
+  if (onBiz !== bizNode(v.biz)) throw new Error(`challenge ${id} is not about ${v.biz}.alih.eth`);
+  if (hash !== onHash) throw new Error(`verifier gives ${hash}, the challenge on chain quotes ${onHash}`);
   if (proven !== a.evidence.length > 0) throw new Error(`refusing to sign proven=${proven}: evidence=${a.evidence.length}`);
   return signVerdict(reviewer, id, proven);
 }
