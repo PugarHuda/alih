@@ -39,7 +39,34 @@
       "roleBatch": "0x2033cded1414c6fb3e7b943972e029a573512dd262835d2eee9181dc521942ac",
       "roleGasUsed": 18675286,
       "note": "Sepolia Glamsterdam repricing: the documented 16,777,216 mint limit no longer fits"
-    }
+    },
+    "setup": {
+      "kopi": {
+        "mint": "0xc0bbe36614a59147cc27c18a1ca5d3363830305603a0172e73f121e6898de31c",
+        "guard": "0x164f7b97e3a392c55594340f237b9c3d1ade63a3d530613bd57c445591e6ea32",
+        "role": "0x831308f6e506c2d00167ae98b369974eb92b45f928f2bb251e099d979995bc8b"
+      },
+      "ramai": {
+        "mint": "0xc9d531829569e42a49034d037d4755e02b528269377ffffd206f9cd42a67cf8b",
+        "guard": "0xd300912704a63943b68976978e795167f4cb5b741472a6fd62b335253f2b2337",
+        "role": "0x273c3d1a09864ca06674d73d35d6f398c1a6dc6b1567c196a41f43f6d2b2e5a7"
+      },
+      "beli": {
+        "mint": "0x690a9f128623b0d20b1fb16ddc50c1cb86b14511c3f6feb2e33ec75aadcfd0be",
+        "guard": "0x986a847b5ecd91f5fed493b8a573a1d51fe84985d60d06f16cfedd154d057a6d",
+        "role": "0xbc202af5cd4d5203f2da62ee10b82ec2baa4eed60d7901d0fcaf11c580b23bd8"
+      }
+    },
+    "requests": [
+      {
+        "biz": "ramai",
+        "txId": 4,
+        "what": "removeDisclosure(0xEa1441149c87cCbeBA864D516ba1FEb5B78c4082)",
+        "requestedBy": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
+        "tx": "0xec8aceed58608fbef45d4b429d451ee057f0bf40b70023c532c1d381556a655a",
+        "releaseTime": 1796563008
+      }
+    ]
   },
   "businesses": {
     "kopi": {
@@ -83,5 +110,51 @@
     "to": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
     "note": "alih.eth token + UserRegistry root roles. Ops keeps AlihRegistry.admin (spawn only)."
   },
-  "opsRevoked": true
+  "opsRevoked": true,
+  "disclosures": {
+    "ramai": [
+      {
+        "hedera": "0.0.11746025",
+        "evm": "0xEa1441149c87cCbeBA864D516ba1FEb5B78c4082",
+        "expiresAt": 1812028590,
+        "tx": "0x1253e5227dbaec1f6f222ee45bf83a7df6e76da62f1e66d26bc2164a8a2b346c"
+      }
+    ],
+    "kopi": [
+      {
+        "hedera": "0.0.11746034",
+        "evm": "0xd9236C719b2167134f9694eCe18B1957ebB11DFd",
+        "expiresAt": 1812028622,
+        "tx": "0x1f42bac2f38020f36f5d849c9815f5c453436ed815252149641ec2a718058c3f"
+      }
+    ]
+  },
+  "evidence": {
+    "rejected": [
+      {
+        "biz": "ramai",
+        "by": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
+        "what": "agent approves its own time-locked removal",
+        "reason": "NoPermission",
+        "tx": "0xe2e44615bc229e365977b1d90af012a4ebccb1d32beb3bdda58c05a71853c1a6",
+        "status": "reverted"
+      },
+      {
+        "biz": "ramai",
+        "by": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
+        "what": "agent calls AlihRegistry.removeDisclosure directly",
+        "reason": "NotController",
+        "tx": "0x9502bc54fbe9dbf0c039f9331268b8206684fe6add45b888cb626228a7cff220",
+        "status": "reverted"
+      },
+      {
+        "biz": "ramai",
+        "by": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
+        "what": "agent writes accounts[296] on its resolver directly (EAC)",
+        "reason": "EACUnauthorizedAccountRoles",
+        "tx": "0x5d9dd505dcc2ecb00478c3ef87879aabc36a31a202b8c9ea260d311ba19d5b0b",
+        "status": "reverted"
+      }
+    ]
+  }
 }
