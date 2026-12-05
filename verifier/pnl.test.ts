@@ -103,4 +103,14 @@ test('a chain cut by maxHops is reported as unresolved, not silently clean', asy
   txs.push(pay([prev], B, '50'));
   const a = await audit(fakeMirror(accts, txs), { business: B, disclosed: [], ...WINDOW, maxHops: 3 });
   assert.deepEqual(a.unresolved, [prev]);
+  assert.equal(a.audited, 0, 'fail closed: unresolved money is not audited revenue');
+  assert.equal(a.byPayer[0].status, 'unresolved');
+});
+
+test('E2 credits funders by what they actually sent: a 1-tinybar co-signer cannot dilute a related funder', async () => {
+  const P = '0.0.7010', R = '0.0.7011', D1 = '0.0.7012', D2 = '0.0.7013';
+  const fund: Tx = { id: `${R}-11`, ts: '11', name: 'CRYPTOTRANSFER', transfers: [[R, -90], [D1, -1], [D2, -1], [P, 92]] };
+  const get = fakeMirror({ [B]: '1', [P]: '10' }, [create(P, '0.0.2', '10', '0.0.2', 8), fund, pay([P], B, '20')]);
+  const a = await audit(get, { business: B, disclosed: [R], ...WINDOW });
+  assert.equal(a.audited, 0);
 });

@@ -24,7 +24,7 @@ export const payerOf = (txId: string) => txId.split(/[-@]/)[0];
 export const FACILITATORS = new Set(['0.0.7162784', '0.0.10571514']);
 
 /** `from` is the largest debit; `froms` is every non-system account debited (all count as payers). */
-export type Payment = { tx: string; ts: string; from: string; froms: string[]; tinybar: number };
+export type Payment = { tx: string; ts: string; from: string; froms: string[]; tinybar: number; paidBy: Record<string, number> };
 
 async function* transactions(get: Get, account: string, from: string, to: string) {
   let path: string | null = `/transactions?account.id=${account}&timestamp=gte:${from}&timestamp=lte:${to}&order=asc&limit=100&result=success`;
@@ -35,10 +35,10 @@ async function* transactions(get: Get, account: string, from: string, to: string
   }
 }
 
-const debited = (t: any, except: string) => (t.transfers ?? [])
+const debits = (t: any, except: string) => (t.transfers ?? [])
   .filter((x: any) => x.amount < 0 && !isSystem(x.account) && !FACILITATORS.has(x.account) && x.account !== except)
-  .sort((a: any, b: any) => a.amount - b.amount)
-  .map((x: any) => x.account as string);
+  .sort((a: any, b: any) => a.amount - b.amount) as { account: string; amount: number }[];
+const debited = (t: any, except: string) => debits(t, except).map((x) => x.account);
 
 /** HBAR received by `account`, one entry per transaction. `kinds` widens it to account creations. */
 export async function inbound(get: Get, account: string, from: string, to: string, kinds = ['CRYPTOTRANSFER']): Promise<Payment[]> {
@@ -47,9 +47,14 @@ export async function inbound(get: Get, account: string, from: string, to: strin
     if (!kinds.includes(t.name)) continue;
     const got = (t.transfers ?? []).filter((x: any) => x.account === account).reduce((a: number, x: any) => a + x.amount, 0);
     if (got <= 0) continue;
-    const froms = [...new Set(debited(t, account))];
-    if (!froms.length) continue;
-    out.push({ tx: t.transaction_id, ts: t.consensus_timestamp, from: froms[0], froms, tinybar: got });
+    const d = debits(t, account);
+    if (!d.length) continue;
+    // What each sender put in, as its share of the amount received (by its actual debit).
+    const total = d.reduce((a, x) => a - x.amount, 0);
+    const paidBy: Record<string, number> = {};
+    for (const x of d) paidBy[x.account] = (paidBy[x.account] ?? 0) + (got * -x.amount) / total;
+    const froms = [...new Set(d.map((x) => x.account))];
+    out.push({ tx: t.transaction_id, ts: t.consensus_timestamp, from: froms[0], froms, tinybar: got, paidBy });
   }
   return out;
 }
@@ -82,7 +87,7 @@ export async function fundingBefore(get: Get, account: string, before: string) {
   const info = await get(`/accounts/${account}?transactions=false`);
   const pays = await inbound(get, account, info.created_timestamp, before, ['CRYPTOTRANSFER', 'CRYPTOCREATEACCOUNT']);
   const by: Record<string, number> = {};
-  for (const p of pays) for (const f of p.froms) by[f] = (by[f] ?? 0) + p.tinybar / p.froms.length;
+  for (const p of pays) for (const [f, amt] of Object.entries(p.paidBy)) by[f] = (by[f] ?? 0) + amt;
   return { total: pays.reduce((a, p) => a + p.tinybar, 0), by };
 }
 
@@ -120,9 +125,9 @@ export async function prove(get: Get, payer: string, related: Set<string>, first
 export type Audit = {
   business: string; window: { from: string; to: string }; disclosed: string[];
   payments: number; gross: number; claimed: number; audited: number;
-  byPayer: { payer: string; tinybar: number; count: number; status: 'disclosed' | 'proven-related' | 'arm-length' }[];
+  byPayer: { payer: string; tinybar: number; count: number; status: 'disclosed' | 'proven-related' | 'unresolved' | 'arm-length' }[];
   evidence: Evidence[];
-  /** Payers counted as arm-length only because the creator chain hit maxHops. */
+  /** Payers whose creator chain hit maxHops: neither proven nor counted as audited revenue. */
   unresolved: string[];
 };
 
@@ -150,7 +155,8 @@ export async function audit(get: Get, opts: { business: string; disclosed: strin
 
   // A payment is related if any account that paid it is related.
   const statusOf = (p: Payment) => p.froms.some((f) => disclosed.includes(f) || f === business) ? 'disclosed' as const
-    : p.froms.some((f) => evidence.has(f)) ? 'proven-related' as const : 'arm-length' as const;
+    : p.froms.some((f) => evidence.has(f)) ? 'proven-related' as const
+    : p.froms.some((f) => hopLimited.has(f)) ? 'unresolved' as const : 'arm-length' as const;
   const rows = new Map<string, Audit['byPayer'][number]>();
   for (const p of pays) {
     const status = statusOf(p);
