@@ -9,7 +9,7 @@ import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { checkedPrice } from './shared/saucer.ts';
 import { usdcBalance, pk } from './shared/alih.ts';
 import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
-import { proposeTopUp, topUpMemo, excessOver } from './shared/vault.ts';
+import { proposeTopUp, topUpMemo, excessOver, approvedTopUp } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
 import { submit, TOPICS } from './shared/hcs.ts';
 
@@ -37,10 +37,13 @@ export async function bid(biz: string, approval?: string) {
   const v = await value(biz);
   if (approval) {
     // The human approved one exact bid. Bid that amount, if the valuation has not moved more than 2%.
+    if (!/^0\.0\.\d+$/.test(approval)) throw new Error('approval must be a schedule id 0.0.N');
     const memo = (await (await fetch(`https://testnet.mirrornode.hedera.com/api/v1/schedules/${approval}`)).json()).memo ?? '';
-    const m = /for bid ([\d.]+) on ([a-z0-9-]+)\.alih\.eth$/.exec(memo);
-    if (!m || m[2] !== biz) throw new Error(`approval ${approval} is not for ${biz}`);
-    const approved = Number(m[1]);
+    const m = /^alih top-up ([\d.]+) USDC for bid ([\d.]+) on ([a-z0-9-]+)\.alih\.eth$/.exec(memo);
+    if (!m || m[3] !== biz) throw new Error(`approval ${approval} is not for ${biz}`);
+    // Trust the amount only once the same check the policy runs says the human really approved it.
+    if (!(await approvedTopUp(approval, biz, Number(m[2]), POLICY.maxBidUsdc))) throw new Error(`approval ${approval} is not an executed, unused, human-signed top-up`);
+    const approved = Number(m[2]);
     if (Math.abs(approved - v.priceUsdc) / v.priceUsdc > 0.02) throw new Error(`valuation moved to ${v.priceUsdc}; approved bid was ${approved}`);
     v.priceUsdc = approved;
   }
