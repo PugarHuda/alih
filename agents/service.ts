@@ -45,6 +45,11 @@ const routes = Object.fromEntries(BUSINESSES.map((biz) => [`GET /${biz}/v1/brief
   accepts: [{ scheme: 'exact', network: 'hedera:testnet', price: { asset: '0.0.0', amount: PRICE_TINYBAR }, payTo: () => payToOf(biz) }],
   description: `${biz}.alih.eth: HBAR risk brief`,
   mimeType: 'application/json',
+  // Blocky402 lists the resource in its bazaar once it settles a payment that carries this.
+  extensions: { bazaar: {
+    info: { input: { type: 'http', method: 'GET' }, output: { type: 'json', example: { business: `${biz}.alih.eth`, pair: 'HBAR/USD', networkRate: 0.0443, dexPrice: 0.0433, dexGap: -0.022, nextMove: -0.01, risk: 'medium' } } },
+    schema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', required: ['input'], properties: { input: { type: 'object', required: ['type', 'method'], properties: { type: { const: 'http' }, method: { const: 'GET' } } } } },
+  } },
   resource: `${ORIGIN}/${biz}/v1/brief`,
 }]));
 
@@ -62,6 +67,28 @@ app.use((req, res, next) => {
   next();
 });
 app.use(paymentMiddleware(routes as any, server));
+// UCP 2026-08-25 business profile. alih sells no shopping checkout, so it declares its own service
+// (one REST call) and its payment handler (x402 on Hedera), both named under this deployment's domain.
+const HOST = new URL(ORIGIN).hostname.split('.').reverse().join('.');
+function ucp(biz?: Biz) {
+  const list = biz ? [biz] : [...BUSINESSES];
+  return {
+    ucp: {
+      version: '2026-08-25',
+      services: Object.fromEntries(list.map((b) => [`${HOST}.${b}.brief`, [{ version: '2026-08-25', spec: `${ORIGIN}/ucp/brief`, transport: 'rest', endpoint: `${ORIGIN}/${b}/v1/brief`, schema: `${ORIGIN}/ucp/brief.openapi.json` }]])),
+      payment_handlers: { [`${HOST}.x402_hedera`]: [{ id: 'x402_hedera', version: '2026-08-25', spec: 'https://x402.org', schema: `${ORIGIN}/ucp/x402_hedera.json`, config: { x402Version: 2, scheme: 'exact', network: 'hedera:testnet', asset: '0.0.0', amount: PRICE_TINYBAR, facilitator: FACILITATOR, payTo: 'ENSIP-31 payment-preference of <biz>.alih.eth, read on every call' } }] },
+    },
+  };
+}
+app.get('/.well-known/ucp', (_req, res) => res.json(ucp()));
+for (const biz of BUSINESSES) app.get(`/${biz}/.well-known/ucp`, (_req, res) => res.json(ucp(biz)));
+app.get('/ucp/brief.openapi.json', (_req, res) => res.json({
+  openapi: '3.1.0', info: { title: 'alih brief', version: '1' },
+  paths: { '/{biz}/v1/brief': { get: { summary: 'HBAR/USD risk brief; pay 0.1 HBAR over x402 (hedera:testnet)', parameters: [{ name: 'biz', in: 'path', required: true, schema: { enum: [...BUSINESSES] } }], responses: { 200: { description: 'brief' }, 402: { description: 'x402 PaymentRequired' } } } } },
+}));
+app.get('/ucp/x402_hedera.json', (_req, res) => res.json({ $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', required: ['x402Version', 'scheme', 'network', 'asset', 'amount'], properties: { x402Version: { const: 2 }, scheme: { const: 'exact' }, network: { type: 'string' }, asset: { type: 'string' }, amount: { type: 'string' }, facilitator: { type: 'string' }, payTo: { type: 'string' } } }));
+app.get('/ucp/brief', (_req, res) => res.type('text').send('alih brief: GET /<biz>/v1/brief returns an HBAR/USD risk brief (Hedera network rate vs SaucerSwap). Paid per call over x402 on Hedera testnet; the payee is whatever <biz>.alih.eth names in payment-preference at that moment.'));
+
 // Free: what is for sale here and where each business is paid, read live from ENS.
 app.get('/', async (req, res, next) => {
   // Browsers get the dashboard; agents and curl get the JSON directory below.

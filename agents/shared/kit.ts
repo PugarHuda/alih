@@ -75,7 +75,8 @@ export class AlihBuyerPolicy extends AbstractPolicy {
       const listing = Number(await read(MARKET, marketAbi, 'activeListing', [bizNode(p.biz)])) - 1;
       if (listing < 0) return true;
       const [, seller] = await read(MARKET, marketAbi, 'listings', [BigInt(listing)]);
-      if (getAddress(seller) !== (await agentOf(`${p.biz}.alih.eth`))) return true;
+      const holder = await agentOf(`${p.biz}.alih.eth`);
+      if (!holder || getAddress(seller) !== holder) return true;
       if (p.usdc <= LIMITS.maxBidUsdc) return false;
       // Over the cap only with a human-approved top-up from the 2-of-2 vault covering the excess.
       return !(p.approval && (await approvedTopUp(p.approval, p.biz, p.usdc, LIMITS.maxBidUsdc)));

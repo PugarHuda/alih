@@ -93,6 +93,8 @@ export async function disclosed(name: string) {
 
 /** The agent key that currently holds <name> (AlihRegistry), i.e. the only seller a buyer should pay. */
 export async function agentOf(name: string) {
-  const [, agent] = await sep.readContract({ address: REGISTRY, abi, functionName: 'businessOf', args: [namehash(name)] });
+  const [, agent, resolver, , pruned] = await sep.readContract({ address: REGISTRY, abi, functionName: 'businessOf', args: [namehash(name)] });
+  // A pruned or unknown business has no seller anyone should pay.
+  if (pruned || resolver === zeroAddress) return null;
   return getAddress(agent);
 }

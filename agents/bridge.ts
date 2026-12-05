@@ -84,8 +84,11 @@ async function run(kind: 'transfer' | 'prune', biz: string) {
   } else {
     const c = await proven(biz);
     // A verdict about an earlier owner must not prune the current one.
-    const lastSale = await settled(biz).catch(() => null);
-    if (lastSale && Number(lastSale.at) > Number(c.at)) throw new Error(`challenge ${c.challenge} predates ${biz}'s sale; it judged the previous owner`);
+    // Compared on FILING time; only "never sold" passes, any other lookup error fails closed.
+    const filed = (await logs(COURT, 'Challenged(uint256 indexed id, bytes32 indexed biz, address indexed challenger, string payer, bytes32 verdictHash)')).find((x) => BigInt(x.topics[1]) === c.challenge);
+    if (!filed) throw new Error(`challenge ${c.challenge}: no Challenged event`);
+    const lastSale = await settled(biz).catch((e) => { if (/no settled sale/.test(e.message)) return null; throw e; });
+    if (lastSale && Number(lastSale.at) > Number(filed.timestamp)) throw new Error(`challenge ${c.challenge} was filed before ${biz}'s sale; it judged the previous owner`);
     const digest = await pub.readContract({ address: d.alihRegistry, abi: reg, functionName: 'pruneDigest', args: [node, c.outcome] });
     const sigs = await Promise.all(reviewers.map((r) => signAs(r, digest)));
     call = { fn: 'prune', args: [node, c.outcome, sigs] };

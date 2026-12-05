@@ -116,6 +116,6 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 ${req ? `<h2>Waiting for the owner</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}
 
-<footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
+<footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). Discovery: ${a('/.well-known/ucp', 'UCP profile')}, ${a('https://api.testnet.blocky402.com/discovery/resources', 'Blocky402 bazaar')}. ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
 </main></html>`;
 }
