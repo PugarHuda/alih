@@ -143,6 +143,7 @@ app.get('/.well-known/agent.json', (_req, res) => res.json({
     { id: 'audit', method: 'GET', path: '/audit/v1/pnl?account=0.0.N|name=<ens>&days=1-7', price: '0.05 HBAR', payment: 'x402 exact', seller: 'audit.alih.eth' },
     ...BUSINESSES.map((b) => ({ id: `${b}.brief`, method: 'GET', path: `/${b}/v1/brief`, price: '0.1 HBAR', payment: 'x402 exact', seller: `${b}.alih.eth` })),
     { id: 'books', method: 'GET', path: '/books', price: 'free' },
+    { id: 'audit.try', method: 'GET', path: `/audit/try?biz=${BUSINESSES.join('|')}`, price: 'free (our own businesses, cached 10 min)' },
   ],
   topics: TOPICS ?? null, repo: 'https://github.com/PugarHuda/alih',
 }));
@@ -166,29 +167,50 @@ app.get('/', async (_req, res) => {
   const out = await Promise.all(BUSINESSES.map(async (biz) => ({ name: `${biz}.alih.eth`, brief: `${ORIGIN}/${biz}/v1/brief`, price: '0.1 HBAR (x402, hedera:testnet)', payTo: await payToOf(biz).catch((e) => { console.error('payTo', biz, e); return null; }) })));
   res.json({ service: 'alih: agent businesses on Hedera, identities on ENS', businesses: out, audit: { name: 'audit.alih.eth', endpoint: `${ORIGIN}/audit/v1/pnl?account=0.0.N&days=7`, price: '0.05 HBAR (x402, hedera:testnet)' }, repo: 'https://github.com/PugarHuda/alih' });
 });
+/** One bounded alih-2 run, hashed and signed. */
+async function runAudit(business: string, disclosedAccounts: string[], days: number) {
+  const to = Math.floor(Date.now() / 1000);
+  // Every mirror read checks one deadline and one budget, so an audit that gives up stops working.
+  const get = mirror(), deadline = Date.now() + 120_000;
+  let reads = 0;
+  const bounded = (path: string) => {
+    if (Date.now() > deadline || ++reads > MAX_MIRROR_READS) throw new Error('audit over its time or read budget');
+    return get(path);
+  };
+  const a = await audit(bounded, { business, disclosed: disclosedAccounts, from: String(to - days * 86400), to: String(to), method: 'alih-2' });
+  const verdictHash = hashOf(a) as `0x${string}`;
+  // The attestation key holds no funds and no role: it only signs verdict hashes (EIP-191).
+  const attestation = ATTEST ? { signer: ATTEST.address, signature: await ATTEST.signMessage({ message: { raw: verdictHash } }) } : null;
+  return { ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash, attestation };
+}
+
 app.get('/audit/v1/pnl', async (req, res) => {
   const { account, name, days = '7' } = req.query as Record<string, string>;
   try {
     // A name supplies the account (its payment-preference) and the accounts it disclosed (ENSIP-28).
     const business = account ?? await payTo(name);
-    const to = Math.floor(Date.now() / 1000);
-    // Every mirror read checks one deadline and one budget, so an audit that gives up stops working.
-    const get = mirror(), deadline = Date.now() + 120_000;
-    let reads = 0;
-    const bounded = (path: string) => {
-      if (Date.now() > deadline || ++reads > MAX_MIRROR_READS) throw new Error('audit over its time or read budget');
-      return get(path);
-    };
-    const a = await audit(bounded, { business, disclosed: name ? await disclosed(name) : [], from: String(to - Number(days) * 86400), to: String(to), method: 'alih-2' });
     // An error status means x402 does not settle: the caller pays only for a finished audit.
-    const verdictHash = hashOf(a) as `0x${string}`;
-    // The attestation key holds no funds and no role: it only signs verdict hashes (EIP-191).
-    const attestation = ATTEST ? { signer: ATTEST.address, signature: await ATTEST.signMessage({ message: { raw: verdictHash } }) } : null;
-    res.json({ name: name ?? null, ...a, claimedHbar: a.claimed / 1e8, auditedHbar: a.audited / 1e8, verdictHash, attestation });
+    res.json({ name: name ?? null, ...(await runAudit(business, name ? await disclosed(name) : [], Number(days))) });
   } catch (e) {
     console.error('audit', e);
     res.status(502).json({ error: 'audit could not finish; you were not charged' });
   }
+});
+
+// Free, our own businesses only, one run per business per 10 minutes: the same audit the paid route sells.
+const tried = new Map<string, { at: number; out: Promise<any> }>();
+app.get('/audit/try', async (req, res) => {
+  const biz = String(req.query.biz ?? '');
+  if (!(BUSINESSES as readonly string[]).includes(biz)) return res.status(400).json({ error: `biz must be one of ${BUSINESSES.join(', ')}` });
+  let t = tried.get(biz);
+  if (!t || Date.now() - t.at > 600_000) {
+    const name = `${biz}.alih.eth`;
+    t = { at: Date.now(), out: (async () => runAudit(await payTo(name), await disclosed(name), 7))() };
+    t.out.catch(() => tried.delete(biz));
+    tried.set(biz, t);
+  }
+  try { res.json({ name: `${biz}.alih.eth`, cachedAt: new Date(t.at).toISOString(), ...(await t.out) }); }
+  catch (e) { console.error('audit/try', e); res.status(502).json({ error: 'audit could not finish' }); }
 });
 for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (_req, res) => res.json({ business: `${biz}.alih.eth`, ...(await brief()) }));
 

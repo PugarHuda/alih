@@ -222,5 +222,28 @@
         "pruned": true
       }
     }
-  ]
+  ],
+  "eas": {
+    "eas": "0xC2679fBD37d54388Ce493F1DB75320D236e1815e",
+    "schemaRegistry": "0x0a7E2Ff54e76B8E6659aedc9103FB21c038050D0",
+    "schema": "bytes32 node,string name,string hederaAccount,uint64 fromTs,uint64 toTs,uint256 claimedTinybar,uint256 auditedTinybar,bytes32 verdictHash,string kind,string hederaTx",
+    "attestations": {
+      "court-0": {
+        "uid": "0xd57f40cd1463843b05ab21b42704a0cc13367dd5b018c15083f0ff3731858476",
+        "tx": "0x7fb0dfedfce65308534e9d2a57e13cb8897865401e1062075c950af88bcb7e3e",
+        "biz": "ramai",
+        "kind": "AlihCourt challenge: proven",
+        "verdictHash": "0x42382e312fa8f30054dc3c7b498f72b939b569e825a6417e2536c62ecc0bbb86"
+      },
+      "earnout-kopi": {
+        "uid": "0xcea5d5ff320ef6ca884aff1c8827e0e49ff048991fb613dc262fc82cb24fa14b",
+        "tx": "0xea6146230353a9e4465fd557708f589cbe70d107bf1dcddd23a32f29d0a1f9fc",
+        "biz": "kopi",
+        "kind": "AlihMarket2 earn-out",
+        "verdictHash": "0x528a2fd881c2434c2e561b92789b1477ac666330dc0f6796571eed033a847bb3"
+      }
+    },
+    "schemaTx": "0x50dbe71a41b79159f5760d027e8bdb11acd43c16695a3203b7c6d60680b8cfe9",
+    "schemaUid": "0x4e5c5cabba30d1a593cdf3870984d69762abd303e40f5b9b2c16212561704a58"
+  }
 }

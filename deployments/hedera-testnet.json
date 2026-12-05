@@ -119,5 +119,152 @@
       "0.0.11746025": "ramai disclosed account",
       "0.0.11746034": "kopi disclosed account"
     }
+  },
+  "v2": {
+    "params": {
+      "minBond": "1 USDC",
+      "bondBps": 1000,
+      "holdbackBps": 2500,
+      "grace": 120,
+      "challengeDeposit": "0.5 USDC"
+    },
+    "demo": {
+      "approveCourt": {
+        "tx": "0x339caa6424de02b3f5fff778b0322656389ccfc42710ad4f242e56374cfedcc2",
+        "at": "1796481800.261329104"
+      },
+      "bond": {
+        "tx": "0x33ef9d350b3960ddefd02d81006efbeb9f3dc462f572fbd9196e6303e1dc8c26",
+        "at": "1796481805.481448088"
+      },
+      "approveMarket": {
+        "tx": "0x837bcba733bef2c88a1d6738874b0d4bc9b3745acb9ba5b830bc1ebd9fc90ee3",
+        "at": "1796481809.253716763"
+      },
+      "list": {
+        "tx": "0x67f489e59695733a67c5978919480054a1af62bb1cd4b6a95295e9ba6a7c0e47",
+        "at": "1796481816.041504104",
+        "listing": "0"
+      },
+      "bid": {
+        "tx": "0xd4b7f8bc0c544099302fb9653d7d027595441adb2caa9d2e27416c7b12d57c62",
+        "at": "1796481819.329287445"
+      },
+      "accept": {
+        "tx": "0xc5078f7564010c2e2724e1f1e3d87c6f49a8caef481b47cd2a3f2a15e57a457c",
+        "at": "1796481829.713240978"
+      },
+      "armDefault": {
+        "tx": "0x7c3ebb01250ccd6434aa533e886c6e4ceb6c6ba95a716b1fbedc6225b4cc5bf3",
+        "at": "1796481835.833196814"
+      },
+      "settleAt": "1796481889",
+      "settleSchedule": "0x0000000000000000000000000000000000b33f56",
+      "defaultSchedule": "0x0000000000000000000000000000000000b33F58",
+      "holdback": "500000",
+      "price": "2000000",
+      "claimTinybar": "100000000",
+      "earnoutSeconds": "300",
+      "ownSales": [
+        "0.0.7162784@1796481911.404674515",
+        "0.0.7162784@1796481919.136873488"
+      ],
+      "verdict": {
+        "business": "0.0.10388401",
+        "from": "1796481889",
+        "to": "1796482189",
+        "claimed": 0,
+        "audited": 0,
+        "payments": 2,
+        "verdictHash": "0x528a2fd881c2434c2e561b92789b1477ac666330dc0f6796571eed033a847bb3"
+      },
+      "resolve": {
+        "tx": "0x51077261fa1971fcaca495aea21ec911f09f1a19bc6d06732a7809238888591d",
+        "at": "1796482202.227728023"
+      }
+    },
+    "attempts": [
+      {
+        "AlihCourt2": "0xDD2fa2523635b4AB9c5F82048abD8262C6D41921",
+        "AlihMarket2": "0x5FAAa90f52C872ff87Df41646469772D8653EA7F",
+        "failed": {
+          "step": "acceptBid",
+          "tx": "0xdfecad45ff652293a5311ac12351161b98b11fd0df33ca5b325f8e89697f15cb",
+          "result": "NO_SCHEDULING_ALLOWED_AFTER_SCHEDULED_RECURSION",
+          "lesson": "one HIP-1215 scheduleCall per transaction; the earn-out default is armed in its own transaction"
+        }
+      },
+      {
+        "AlihCourt2": "0x399d1E763398C235B5248152540a137604d6864b",
+        "AlihMarket2": "0xa367De0861D950D411a177d30237da7d55e6060C",
+        "ids": {
+          "AlihCourt2": "0.0.11746992",
+          "AlihMarket2": "0.0.11746997"
+        },
+        "demo": {
+          "approveCourt": {
+            "tx": "0x90a34acb760b2afdf6384f9a4f78429c171af2115de0cce5ee6972a6736661cf",
+            "at": "1796481096.674822487"
+          },
+          "bond": {
+            "tx": "0xf36ba15e7475e0aa3e68b2babcef098eda9c64636d5c5efd527fe31e211df0c6",
+            "at": "1796481102.674816833"
+          },
+          "approveMarket": {
+            "tx": "0xba131dd82195d834a0fe096d0af2c64a9813e741d0eb60694606e7b6f8fdf672",
+            "at": "1796481106.473158775"
+          },
+          "list": {
+            "tx": "0x221d978fad290d4fac13ee10af5134c5bf2b4362c6c3e73f0d4cf84a18247318",
+            "at": "1796481110.246510298",
+            "listing": "0"
+          },
+          "bid": {
+            "tx": "0x70d978c77be3fba7eec1127b3275abf9bd104127334465ff4e91cecff02a2410",
+            "at": "1796481113.894857319"
+          },
+          "accept": {
+            "tx": "0xd957701f061ecbc213e0fda99195cae4b87c2ce085e82694e44bb1f445a59a2a",
+            "at": "1796481119.908965911"
+          },
+          "armDefault": {
+            "tx": "0xd6b28b2240a06c946c5647e6e4b68edf6674ffef71249ec4d9195600815bec44",
+            "at": "1796481125.969651303"
+          },
+          "settleAt": "1796481179",
+          "settleSchedule": "0x0000000000000000000000000000000000B33eBC",
+          "defaultSchedule": "0x0000000000000000000000000000000000b33EBd",
+          "holdback": "1000000",
+          "verdict": {
+            "business": "0.0.10388401",
+            "from": "1796481179",
+            "to": "1796481479",
+            "claimed": 0,
+            "audited": 0,
+            "payments": 0,
+            "verdictHash": "0x3b53f2188f681eac243934227465e61406465f4954933bc117651622665cab3d"
+          },
+          "resolve": {
+            "tx": "0xdfe35cfef28a680118f17d07236deb38ef713f1efa3fbd3d5de79915324426ae",
+            "at": "1796481722.381438737"
+          }
+        },
+        "failed": {
+          "step": "scheduled settle",
+          "schedule": "0.0.11747004",
+          "executed": "1796481180.089820728",
+          "block": "43965933 (from 1796481178.30)",
+          "result": "CONTRACT_REVERT_EXECUTED (window open)",
+          "lesson": "block.timestamp is the block start; a call scheduled 1 s after the deadline can see a time before it. Schedules now run 5 s after."
+        },
+        "manualSettle": "0xa0721f29afcd45c7d19143290426727b88712d33b6a4e92b43766b4f0b5ed6f1"
+      }
+    ],
+    "AlihCourt2": "0xaC75a8D1eF3668047Db285d268f9A3fA3154bc34",
+    "AlihMarket2": "0xc1C1039db30ed7c0bB1d484D7a290502048D6F86",
+    "ids": {
+      "AlihCourt2": "0.0.11747146",
+      "AlihMarket2": "0.0.11747148"
+    }
   }
 }

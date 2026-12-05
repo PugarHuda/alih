@@ -7,7 +7,10 @@
 import { privateKeyToAccount } from 'viem/accounts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { checkedPrice } from './shared/saucer.ts';
-import { usdcBalance, pk } from './shared/alih.ts';
+import { parseAbiItem, keccak256, toHex } from 'viem';
+import { usdcBalance, pk, MARKET, bizNode, read, marketAbi } from './shared/alih.ts';
+import { sep } from './shared/ens.ts';
+import SEPOLIA from '../deployments/sepolia.json' with { type: 'json' };
 import { runTool, TOOLS, LIMITS } from './shared/kit.ts';
 import { proposeTopUp, topUpMemo, excessOver, approvedTopUp } from './shared/vault.ts';
 import { disclosedOf, accountOf } from './shared/directory.ts';
@@ -38,7 +41,44 @@ export async function value(biz: string) {
   return { biz, business, claimedHbar, auditedHbar, share, usdcPerHbar: Number(perHbar) / 1e6, priceUsdc: Math.floor(usdc * 1e6) / 1e6, auditHash: hashOf(a), method: a.method, evidence: a.evidence.length, concentration: c, concentrationFactor };
 }
 
+const MIRROR = 'https://testnet.mirrornode.hedera.com/api/v1';
+const LISTED = keccak256(toHex('Listed(uint256,bytes32,address,uint256)'));
+
+/** Sepolia block at or after unix time `t` (binary search). */
+async function blockAt(t: number) {
+  let hi = await sep.getBlockNumber(), lo = hi - 200_000n;
+  while (lo < hi) {
+    const mid = (lo + hi) / 2n;
+    if (Number((await sep.getBlock({ blockNumber: mid })).timestamp) < t) lo = mid + 1n; else hi = mid;
+  }
+  return lo;
+}
+
+/** Listing lock: what the seller changed on its ENS name since it listed. A business that drops a disclosed
+ *  account or moves where it is paid while it is for sale is changing the books the buyer is pricing. */
+export async function changedSinceListing(biz: string) {
+  const node = bizNode(biz);
+  if (!(await read(MARKET, marketAbi, 'activeListing', [node]))) return { listedAt: null, changes: [] };
+  const logs = (await (await fetch(`${MIRROR}/contracts/${MARKET}/results/logs?topic0=${LISTED}&topic2=${node}&timestamp=gte:${SINCE}&timestamp=lte:${Math.floor(Date.now() / 1000)}&order=desc&limit=1`)).json()).logs ?? [];
+  if (!logs.length) return { listedAt: null, changes: [] };
+  const listedAt = Math.floor(Number(logs[0].timestamp));
+  const events = ['event Undisclosed(bytes32 indexed node, address indexed account)', 'event PayToSet(bytes32 indexed node, bytes preference)',
+    'event Spawned(string label, bytes32 indexed node, address resolver, address controller, address agent)',
+    'event ControllerTransferred(bytes32 indexed node, address from, address to, address agent, bytes32 hederaOutcome)'].map((e) => parseAbiItem(e));
+  const found = await sep.getLogs({ address: (SEPOLIA as any).alihRegistry, events, args: { node } as any, fromBlock: await blockAt(listedAt) });
+  // Creating the name and handing it over after a settled sale set these records too; those are not the seller's edits.
+  const lifecycle = new Set(found.filter((l: any) => l.eventName === 'Spawned' || l.eventName === 'ControllerTransferred').map((l) => l.transactionHash));
+  const changes = found.filter((l: any) => !lifecycle.has(l.transactionHash) && (l.eventName === 'Undisclosed' || l.eventName === 'PayToSet'));
+  return { listedAt, changes: changes.map((l: any) => ({ event: l.eventName, tx: l.transactionHash, block: String(l.blockNumber) })) };
+}
+
 export async function bid(biz: string, approval?: string) {
+  const lock = await changedSinceListing(biz);
+  if (lock.changes.length) {
+    const d = { agent: 'beli', action: 'pass', biz, reason: 'listing lock: the seller changed its ENS disclosures or payTo after listing', ...lock };
+    await log(d);
+    return d;
+  }
   const v = await value(biz);
   if (approval) {
     // The human approved one exact bid. Bid that amount, if the valuation has not moved more than 2%.
