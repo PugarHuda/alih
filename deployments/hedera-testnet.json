@@ -376,5 +376,14 @@
         "response": 10
       }
     }
+  },
+  "hol": {
+    "uaid": "uaid:aid:6dT6Vssxxrg2VE6SJQcL2m59r78oopFw4TBUpkbmpS3WA5HBVkZjy8CErq8kG9Gxko",
+    "uid": "agent_0db986e4",
+    "registry": "hashgraph-online",
+    "protocol": "a2a",
+    "endpoint": "https://alih-sooty.vercel.app/a2a",
+    "registeredAt": "2026-12-06T03:26:03.420Z",
+    "by": "0.0.11685553"
   }
 }
