@@ -176,7 +176,10 @@ app.get('/record', (_req, res) => res.type('html').send(recordPage()));
 // Local only: a take sent from /record lands in docs/video/narration/ for video/prep.ts. Not on Vercel (no disk),
 // and only from this machine.
 const LOCAL_TAKES = !process.env.VERCEL;
-const fromHere = (req: express.Request) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
+// Loopback socket, a localhost Host header (defeats DNS rebinding), and a same-host Origin when one is sent.
+const LOCAL_HOSTS = ['localhost:4021', '127.0.0.1:4021'];
+const fromHere = (req: express.Request) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+  && LOCAL_HOSTS.includes(req.headers.host ?? '') && (!req.headers.origin || LOCAL_HOSTS.map((h) => `http://${h}`).includes(req.headers.origin));
 app.get('/record/local', (req, res) => res.status(LOCAL_TAKES && fromHere(req) ? 204 : 404).end());
 app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '25mb' }), (req, res) => {
   const n = req.params.n;
