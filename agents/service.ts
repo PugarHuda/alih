@@ -391,6 +391,16 @@ const liveAudit = (biz: string) => {
 };
 /** DNS wire format to labels. */
 const labelsOf = (wire: Hex) => { const b = hexToBytes(wire), out: string[] = []; for (let i = 0; i < b.length && b[i]; i += b[i] + 1) out.push(new TextDecoder().decode(b.slice(i + 1, i + 1 + b[i]))); return out; };
+const PROFILE: Record<string, { alias: string; color: string }> = {
+  kopi: { alias: 'kopi: sells an HBAR/USD risk brief over x402', color: '#7a4a2a' }, ramai: { alias: 'ramai: claims revenue it washed through hidden wallets', color: '#2a5d7a' },
+  audit: { alias: 'audit: checks revenue claims, sells audits over x402', color: '#3d6b3a' }, beli: { alias: 'beli: buys businesses, priced on audited revenue only', color: '#6b3a5d' },
+};
+// Avatar for the profile record: the business's initial on its colour, plain SVG.
+app.get('/avatar/:file', (req, res) => {
+  const biz = String(req.params.file).replace(/\.svg$/, ''), p = PROFILE[biz];
+  if (!p) return res.status(404).end();
+  res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="48" fill="${p.color}"/><text x="128" y="170" font-family="Georgia,serif" font-size="140" fill="#fff" text-anchor="middle">${biz[0].toUpperCase()}</text></svg>`);
+});
 export async function liveAnswer(sender: Hex, callData: Hex) {
   const live = (SEPOLIA as any).liveResolver as string | undefined;
   if (!ATTEST || !live || sender.toLowerCase() !== live.toLowerCase()) return { status: 404, body: { message: 'unknown resolver' } };
@@ -408,9 +418,13 @@ export async function liveAnswer(sender: Hex, callData: Hex) {
       'alih.payee': a.business, 'alih.window': `${a.from}-${a.to}`,
       description: `${biz}.alih.eth: ${a.auditedHbar} of ${a.claimedHbar} HBAR audited over the last 7 days, from the Hedera mirror node`,
       url: 'https://alih-sooty.vercel.app/verify',
+      // E5: profile records, answered and signed like the audit; the original names' records are left as they are.
+      alias: PROFILE[biz]?.alias ?? biz, avatar: `https://alih-sooty.vercel.app/avatar/${biz}.svg`,
+      'alih.result': Number(share) >= 99.95 ? 'matches' : 'short',
+      'alih.controller': (SEPOLIA as any).businesses[biz].controller,
     };
     result = encodeAbiParameters([{ type: 'string' }], [value[key] ?? '']);
-  } else result = encodeAbiParameters([{ type: 'address' }], ['0x0000000000000000000000000000000000000000']);
+  } else result = encodeAbiParameters([{ type: 'address' }], [(SEPOLIA as any).businesses[biz].agent]);
   const expires = BigInt(Math.floor(Date.now() / 1000) + 300);
   const digest = keccak256(encodePacked(['bytes2', 'address', 'uint64', 'bytes32', 'bytes32'], ['0x1900', live as Hex, expires, keccak256(callData), keccak256(result)]));
   const sig = await ATTEST.sign({ hash: digest });
