@@ -22,24 +22,42 @@ button{font:inherit;font-weight:600;padding:10px 18px;border:0;background:var(--
 button.rec{background:var(--bad)}button:focus-visible,a:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .meta{color:var(--slate);font-size:15px}a{color:var(--link)}audio{height:36px}
 #bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:12px 24px;display:flex;gap:18px;align-items:center;justify-content:center;font-size:15px}
-#bar button{background:var(--paper);color:var(--ink);padding:8px 14px}
+#bar button{background:var(--paper);color:var(--ink);padding:8px 14px}#bar select{font:inherit;padding:6px}
+.w{transition:color .15s}.take.live .w.past{color:var(--slate)}.take.live .w.now{background:#FDE68A;box-shadow:0 0 0 3px #FDE68A;border-radius:2px}
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(27,39,51,.82);color:#fff;font-size:min(40vw,320px);font-weight:800;z-index:9}
+#count.on{display:flex}
+@media (prefers-reduced-motion:reduce){.w{transition:none}}
 </style>
 <main>
 <h1>Record the narration</h1>
 <p>One paragraph per take. Press record, read it in your own voice at a calm pace, press stop. Listen back, redo it if you want, then download every take and put the files in <code>docs/video/narration/</code>. Your voice stays in this browser: nothing is uploaded.</p>
-<p class="meta">Tip: a quiet room and a headset mic. Leave half a second of silence before you start and after you finish.</p>
+<p class="meta">After you press record, a 3-second countdown runs, then recording starts. The highlighted word shows the pace to read at; it pauses a little at each full stop. Set the pace at the bottom. Tip: a quiet room and a headset mic.</p>
 ${PARAGRAPHS.map((t, i) => {
   const n = String(i + 1).padStart(2, '0'), target = Math.round(t.split(/\s+/).length / 2.5);
   return `<section class="take" id="t${n}" data-n="${n}">
 <div class="n">Take ${n} (about ${target} s)</div>
-<p class="text">${esc(t)}</p>
+<p class="text">${t.split(' ').map((w) => `<span class="w">${esc(w)}</span>`).join(' ')}</p>
 <div class="row"><button class="go">Record</button><span class="meta time">not recorded</span><audio controls hidden></audio><a class="dl" hidden download="${n}.webm">Download ${n}.webm</a></div>
 </section>`;
 }).join('\n')}
 </main>
-<div id="bar"><span id="sum">0 of ${PARAGRAPHS.length} recorded</span><span id="len"></span><button id="all">Download all</button></div>
+<div id="count" aria-live="assertive"></div>
+<div id="bar"><label>Pace <select id="pace"><option value="135">slower (135 wpm)</option><option value="150" selected>normal (150 wpm)</option><option value="165">faster (165 wpm)</option></select></label><span id="sum">0 of ${PARAGRAPHS.length} recorded</span><span id="len"></span><button id="all">Download all</button></div>
 <script>
-let stream, rec, chunks = [], current = null, started = 0, tick;
+let stream, rec, chunks = [], current = null, started = 0, tick, busy = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function countdown() {
+  const c = document.getElementById('count');
+  c.classList.add('on');
+  for (const n of [3, 2, 1]) { c.textContent = n; await sleep(1000); }
+  c.classList.remove('on');
+}
+// Word start times at the chosen pace, with a short pause after each sentence or clause.
+function schedule(words) {
+  const per = 60 / Number(document.getElementById('pace').value);
+  let t = 0;
+  return words.map((w) => { const at = t; t += per + (/[.?!]$/.test(w.textContent) ? 0.45 : /[,:;]$/.test(w.textContent) ? 0.2 : 0); return at; });
+}
 const takes = {};
 const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 function summary() {
@@ -50,7 +68,13 @@ function summary() {
 }
 async function start(sec) {
   stream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  busy = true; sec.querySelector('.go').disabled = true;
+  sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await countdown();
+  sec.querySelector('.go').disabled = false; busy = false;
   chunks = []; current = sec; started = Date.now();
+  const words = [...sec.querySelectorAll('.w')], at = schedule(words);
+  words.forEach((w) => w.classList.remove('past', 'now'));
   rec = new MediaRecorder(stream, MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? { mimeType: 'audio/webm;codecs=opus' } : {});
   rec.ondataavailable = (e) => chunks.push(e.data);
   rec.onstop = () => {
@@ -65,16 +89,22 @@ async function start(sec) {
   };
   rec.start();
   sec.classList.add('live'); const b = sec.querySelector('.go'); b.textContent = 'Stop'; b.classList.add('rec');
-  tick = setInterval(() => sec.querySelector('.time').textContent = 'recording ' + fmt((Date.now() - started) / 1000), 250);
+  tick = setInterval(() => {
+    const e = (Date.now() - started) / 1000, i = at.filter((x) => x <= e).length - 1;
+    words.forEach((w, j) => { w.classList.toggle('past', j < i); w.classList.toggle('now', j === i); });
+    sec.querySelector('.time').textContent = 'recording ' + fmt(e) + (i >= words.length - 1 ? ' (end of text: press stop)' : '');
+  }, 100);
 }
 function stop() {
   clearInterval(tick); rec.stop();
+  current.querySelectorAll('.w').forEach((w) => w.classList.remove('past', 'now'));
   current.classList.remove('live'); const b = current.querySelector('.go'); b.textContent = 'Record again'; b.classList.remove('rec');
   const next = current.nextElementSibling; current = null;
   next?.classList.contains('take') && next.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 document.querySelectorAll('.take .go').forEach((b) => b.onclick = async () => {
   const sec = b.closest('.take');
+  if (busy) return;
   if (current === sec) return stop();
   if (current) stop();
   try { await start(sec); } catch (e) { sec.querySelector('.time').textContent = 'microphone blocked: allow it in the address bar and try again'; }
