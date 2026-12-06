@@ -100,9 +100,12 @@ Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4F
 
 ## Run it
 
+Without any keys: `pnpm install && npm test`; [/verify](https://alih-sooty.vercel.app/verify) runs the verifier in your browser for any Hedera account or ENS name; `curl "https://alih-sooty.vercel.app/audit/try?biz=ramai"` runs the paid audit for free on our own businesses; `curl https://alih-sooty.vercel.app/ens/kopi.alih.eth` reads a business from ENS; and `kopi.live.alih.eth` opens in the [ENS app](https://sepolia.app.ens.domains/kopi.live.alih.eth).
+
 ```bash
 pnpm install
-npm test                                   # verifier + README numbers (22), every README link checked on chain (3; OFFLINE=1 skips), Foundry (6 Hedera v1 + 8 Hedera v2 + 5 Sepolia fork)
+npm test                                   # 25 TS tests (verifier fixtures, README numbers, links checked on chain; OFFLINE=1 skips those) + 26 Foundry tests, Sepolia fork included
+# The agents below sign with our testnet keys (.env.ops, .env.agents), which are not in the repo; without them they stop at start-up.
 node agents/service.ts                     # x402 businesses on :4021 (also deployed: server.ts on Vercel)
 node agents/audit.ts run ramai             # audited P&L from the mirror node
 node agents/beli.ts value kopi             # audited valuation; `bid kopi` goes through the Agent Kit policy
