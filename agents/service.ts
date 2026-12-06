@@ -424,7 +424,7 @@ export async function liveAnswer(sender: Hex, callData: Hex) {
       'alih.controller': (SEPOLIA as any).businesses[biz].controller,
     };
     result = encodeAbiParameters([{ type: 'string' }], [value[key] ?? '']);
-  } else result = encodeAbiParameters([{ type: 'address' }], [(SEPOLIA as any).businesses[biz].agent]);
+  } else result = encodeAbiParameters([{ type: 'address' }], [(await sep.getEnsAddress({ name: `${biz}.alih.eth` })) ?? '0x0000000000000000000000000000000000000000']); // same as the original name
   const expires = BigInt(Math.floor(Date.now() / 1000) + 300);
   const digest = keccak256(encodePacked(['bytes2', 'address', 'uint64', 'bytes32', 'bytes32'], ['0x1900', live as Hex, expires, keccak256(callData), keccak256(result)]));
   const sig = await ATTEST.sign({ hash: digest });
