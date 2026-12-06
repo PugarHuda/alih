@@ -313,7 +313,8 @@ const BRIEF_TTL = 300; // seconds; the network rate moves hourly, the DEX price 
 for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (req, res) => {
   const b = await brief(), issuedAt = new Date();
   const body = JSON.stringify({ schema: 'alih.brief/1', business: `${biz}.alih.eth`, ...b, issuedAt: issuedAt.toISOString(), validUntil: new Date(+issuedAt + BRIEF_TTL * 1000).toISOString(),
-    evidence: { network: 'hedera:testnet', asset: 'HBAR', amountTinybar: PRICE_TINYBAR, payTo: await payToOf(biz), request: `${req.method} ${req.path}` } });
+    evidence: { network: 'hedera:testnet', asset: 'HBAR', amountTinybar: PRICE_TINYBAR, payTo: await payToOf(biz), request: `${req.method} ${req.originalUrl}`,
+      requestSha256: createHash('sha256').update(`${req.method} ${req.originalUrl}`).digest('hex') } });
   res.set('X-Alih-Body-Sha256', createHash('sha256').update(body).digest('hex')).type('json').send(body);
 });
 

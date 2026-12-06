@@ -69,7 +69,12 @@
         "what": "removeDisclosure(0xEa1441149c87cCbeBA864D516ba1FEb5B78c4082)",
         "requestedBy": "0xbED25B7AD3235FF995704b39518B7c62953D7d16",
         "tx": "0xec8aceed58608fbef45d4b429d451ee057f0bf40b70023c532c1d381556a655a",
-        "releaseTime": 1796563008
+        "releaseTime": 1796563008,
+        "status": "COMPLETED",
+        "approveTx": "0x7bf9ff5dcc834c1f32ce1f31cb247ccd89a9255b46fcaba80c89be29ae3c0380",
+        "approvedAt": 1796565528,
+        "approvedBy": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
+        "note": "A second approve (0x31396807cd91e5c4b0e67abbc03bdd7fe23aa0e6139630c11d20f900f3e16954) reverted: the request was already completed."
       }
     ],
     "audit": "0x11e2041c121C17C8dA15e67E0DF9e38a4B5E9bcB"
