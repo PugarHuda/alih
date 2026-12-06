@@ -28,7 +28,7 @@ Changes from the plan made during the build, and why:
   SaucerSwap V2 pool TWAP (`observe`) as the manipulation-resistant reference.
 - A HIP-1215 scheduled call is paid by the scheduling contract, so AlihMarket holds HBAR (SPIKE-5).
 - The human co-signer step is performed by the human: the agent can only propose the schedule.
-- The human performed every owner action with their own wallet (Rabby): minting the three Bloxchain
+- The human performed every owner action with their own wallet (Rabby): minting the four Bloxchain
   accounts, signing their guard and role batches, and approving time-locked requests.
 - Sepolia's gas repricing (Glamsterdam) required estimating every limit against the live chain; a
   probe account owned by the ops key measured the real cost before the human was asked to sign.
