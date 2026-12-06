@@ -10,6 +10,7 @@ import { GuardController } from '@bloxchain/sdk';
 import { addDisclosureBatch, unsignedExecution, broadcast, estimate, sel, opType, regAbi, TIME_LOCK_SEC } from './shared/blox.ts';
 import { SEPOLIA_RPC } from './shared/ens.ts';
 import { agent, MIRROR, type Role } from './shared/hedera.ts';
+import { aiReview } from './shared/ai-review.ts';
 
 process.loadEnvFile(new URL('../.env.ops', import.meta.url));
 const OUT = new URL('../deployments/sepolia.json', import.meta.url);
@@ -42,6 +43,10 @@ if (cmd === 'add') {
   const consent = await privateKeyToAccount(('0x' + k.toStringRaw()) as Hex).sign({ hash: digest });
   // 3. The operator signs the meta-tx, ops broadcasts; no delay for adding.
   const { meta, typedData } = await unsignedExecution(pub, sepolia, account, operator.address, addDisclosureBatch(d.alihRegistry, b.node, evm, exp, consent));
+  // The broadcaster's second, AI reviewer may veto (never approve) before ops pays to submit.
+  const second = await aiReview({ action: 'addDisclosure', business: `${biz}.alih.eth`, account: evm, hederaAccount: id, createdBy: 'the agent itself, just now, with 1 HBAR', consentExpiresInDays: 180, effect: 'payments from this account stop counting as revenue' });
+  if (second?.veto) throw new Error(`broadcaster's AI reviewer vetoed: ${second.reason}`);
+  console.log('AI reviewer:', second ?? 'unavailable, rules stand');
   const r = await broadcast(pub, opsWallet, sepolia, account, 'exec', meta, await operator.signTypedData(typedData as any));
   if (r.status !== 'success' || !r.inner.every((o: any) => o.statusName === 'COMPLETED')) throw new Error(`add failed: ${r.hash}`);
   const n = D(); ((n.disclosures ??= {})[biz] ??= []).push({ hedera: id, evm, expiresAt: Number(exp), tx: r.hash });

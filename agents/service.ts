@@ -256,6 +256,8 @@ app.get('/ens/:name', async (req, res) => {
 // ERC-8004 on Hedera). Cached five minutes.
 const bizAbi = parseAbi(['function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)']);
 const escH = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+// An agent may write its own endpoint record, so only an https URL becomes a link.
+const isHttps = (u: string) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
 let namesCache: { at: number; out: Promise<string> } | null = null;
 async function namesPage() {
   const S: any = SEPOLIA;
@@ -273,7 +275,7 @@ async function namesPage() {
 <td><a href="https://sepolia.etherscan.io/address/${escH(ctl)}" target="_blank" rel="noopener">${escH(String(ctl).slice(0, 6) + '…' + String(ctl).slice(-4))}</a><br><small>${ctlLabel ? escH(ctlLabel) + "'s Bloxchain account" : 'the human owner'}</small></td>
 <td>${pay ? `<a href="https://hashscan.io/testnet/account/${escH(pay)}" target="_blank" rel="noopener">${escH(pay)}</a>` : 'none'}</td>
 <td>${disc.length ? disc.map(escH).join('<br>') : 'none'}</td>
-<td>${web ? `<a href="${escH(web)}" target="_blank" rel="noopener">${escH(web.replace(/^https?:\/\//, ''))}</a>` : ''}</td>
+<td>${web ? (isHttps(web) ? `<a href="${escH(web)}" target="_blank" rel="noopener">${escH(web.replace(/^https:\/\//, ''))}</a>` : escH(web)) : ''}</td>
 <td>${e25 ? (e25.verified ? `verified with ERC-8004 #${e25.agentId}` : 'not verified') : 'n/a'}</td></tr>`;
   }));
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>alih.eth: the directory</title>
@@ -289,7 +291,7 @@ small{color:var(--slate)}.tag{font-size:12px;background:var(--slate);color:#fff;
 }
 app.get('/names', async (_req, res) => {
   if (!namesCache || Date.now() - namesCache.at > 300_000) { namesCache = { at: Date.now(), out: namesPage() }; namesCache.out.catch(() => { namesCache = null; }); }
-  try { res.type('html').send(await namesCache.out); } catch (e) { console.error('names', e); res.status(502).type('text').send('could not read the directory from ENS; try again'); }
+  try { res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'").type('html').send(await namesCache.out); } catch (e) { console.error('names', e); res.status(502).type('text').send('could not read the directory from ENS; try again'); }
 });
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.

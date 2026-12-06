@@ -19,3 +19,12 @@ test('broadcaster refuses anything that should wait for the time lock or is malf
   assert.match(reviewExec({ ...add, executionParams: params(now + 86400, 64) }, REG, now)!, /65 bytes/);
   assert.match(reviewExec({ ...add, executionParams: '0x1234' }, REG, now)!, /decode/);
 });
+
+import { aiReview } from './shared/ai-review.ts';
+test('the AI reviewer can only veto, and silence or nonsense leaves the rules in charge', async () => {
+  assert.deepEqual(await aiReview({}, async () => 'Sure: {"veto": true, "reason": "redirects revenue"}'), { veto: true, reason: 'redirects revenue', by: 'llm' });
+  assert.equal((await aiReview({}, async () => '{"veto": false, "reason": "routine"}'))!.veto, false);
+  assert.equal(await aiReview({}, async () => 'I think it is fine'), null);
+  assert.equal(await aiReview({}, async () => '{"veto": "maybe"}'), null);
+  assert.equal(await aiReview({}, async () => { throw new Error('rate limited'); }), null);
+});
