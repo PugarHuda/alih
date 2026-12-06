@@ -16,8 +16,10 @@ export const CALLOUTS: Callout[][] = [
   [],
   // 6 timeline: traced to ramai, two of three sign, bond slashed; then the name pruned
   [{ from: 3, to: 11, box: [500, 226, 890, 180], zoom: 1.2 }, { from: 15, to: 21, box: [500, 582, 760, 44] }],
-  // 7 what the chain refused, then the owner's early approve reverted on Etherscan
-  [{ from: 1, to: 7.5, box: [500, 274, 900, 184], zoom: 1.15 }, { from: 15.5, to: 21, box: [610, 718, 620, 66], zoom: 1.3 }],
+  // 7 what the chain refused, then the owner's early approve reverted on Etherscan,
+  [{ from: 1, to: 8.5, box: [500, 274, 900, 184], zoom: 1.15 }, { from: 14, to: 18.5, box: [610, 718, 620, 66], zoom: 1.3 },
+    // then, after the lock: the owner's approve succeeds on Etherscan, and the dashboard records it
+    { from: 19.4, to: 22.4, box: [270, 350, 860, 230], zoom: 1.2 }, { from: 22.9, to: 27, box: [500, 525, 760, 235], zoom: 1.15 }],
   // 8
   [],
   // 9 earn-out paragraph, then our books: 0.1 HBAR from outside, net -2.7

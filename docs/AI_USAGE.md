@@ -20,6 +20,7 @@ Code was written with Claude Code (Claude Opus 5.5) working from `PLAN.md`, in s
 | README, SUBMISSION, FEEDBACK-bloxchain | yes | drafted by AI from the build log; numbers are checked by `verifier/readme.test.ts` |
 | `/audit/v1/pnl`, oracle7 input in `agents/service.ts` | yes | paid audit route and the bought input (deadline, read budget and one-purchase-per-window added after automated security review) |
 | `verifier/readme.chain.test.ts`, `docs/VIDEO.md`, `docs/logo.svg` | yes | every README link checked on chain; shot list and narration draft (narrated by the builder's own voice); logo |
+| `video/` (Remotion), `/record`, `agents/a2a.test.ts`, `agents/blox-review.test.ts` | yes | video assembly fitted to the builder's own voice takes, captions from the script, zoom-and-box callouts; a teleprompter page that records each take in the browser; A2A endpoint and the broadcaster's meta-tx review, each with a test |
 
 Changes from the plan made during the build, and why:
 - Pyth Hermes needs a paid key since 26 Aug 2026 (401 on every call). The brief and all pricing use

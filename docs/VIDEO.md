@@ -9,7 +9,7 @@ Record the screens silently first, then the narration, then cut.
 
 **Silent clips already recorded** (1920×934, from Chrome, in `docs/video/`, not in git): `01-02-hero`, `04-businesses`, `05a-hcs-decisions`, `05b-vault-schedule`, `06-08-timeline`, `07a-refused`, `07b-before-release`, `09a-earnout`, `09b-bazaar` (the bazaar's own listing, filtered to alih), `verify-in-browser` (shot 3). Only 7c (live approve) and the narration are left.
 
-**Record scene 7c live on Sun 6 Dec after 20:16 WIB (13:16 UTC):** approving ramai's request #4 in Rabby from the owner console. This is the only scene that cannot be recorded earlier.
+**Scene 7c** shows the owner's approve of ramai's request #4 after the lock, on Etherscan and on the dashboard (`7c-a`, `7c-b`); the approve itself was signed in Rabby on Sun 6 Dec 20:58 WIB. Explorer clips were re-recorded with the cookie dialogs hidden from view (none accepted). The final cut is `docs/video/alih-demo.mp4` (3:46, Remotion: captions, chapter labels, zoom-and-box callouts from `video/src/highlights.ts`).
 
 ## Shots
 
@@ -23,7 +23,7 @@ Record the screens silently first, then the narration, then cut.
 | 6 | 1:50–2:20 | dashboard timeline steps 2–3, click "verdict" (HashScan resolve tx) | challenge, 2-of-3 signatures, bond slashed, buyer refunded, schedule deleted |
 | 7a | 2:20–2:35 | dashboard "What the chain refused" | NoPermission, NotController, EACUnauthorizedAccountRoles |
 | 7b | 2:35–2:45 | click BeforeReleaseTime (Etherscan) | the owner's early approve, reverted |
-| 7c | 2:45–3:05 | owner console http://127.0.0.1:4023 + Rabby, **after 13:16 UTC Sun** | click approve on ramai #4, sign, tx succeeds on Etherscan |
+| 7c | end of scene 7 | Etherscan approve tx, then the dashboard's "Approved by the owner, after the lock" | the owner's approve after the lock succeeded (request #4 COMPLETED) |
 | 8 | 3:05–3:25 | dashboard timeline steps 4–5, "transfer on Sepolia" | settled by the network (HIP-1215), name moved to beli, next payment to beli |
 | 9a | 3:25–3:35 | dashboard "Paid for revenue that keeps coming" | 1.5 USDC at settle, 0.5 held back, 0 outside revenue, holdback back to the buyer |
 | 9b | 3:35–3:40 | https://api.testnet.blocky402.com/discovery/resources (search "alih") | `/kopi/v1/brief` and `/audit/v1/pnl` listed for any agent |

@@ -12,7 +12,8 @@ import {
   RUNTIME_RBAC_FUNCTION_SELECTORS as RB, RUNTIME_RBAC_OPERATION_TYPES as RB_OP, readInnerOutcomes, ABIS,
   type MetaTransaction,
 } from '@bloxchain/sdk';
-import { createPublicClient, http, encodeFunctionData, parseAbi, keccak256, toHex, toFunctionSelector, zeroHash, type Hex, type PublicClient, type WalletClient, type Chain } from 'viem';
+import { createPublicClient, http, encodeFunctionData, parseAbi, keccak256, toHex, toFunctionSelector, zeroHash, decodeAbiParameters, parseAbiParameters, type Hex, type PublicClient, type WalletClient, type Chain } from 'viem';
+import SEPOLIA_DEPLOY from '../../deployments/sepolia.json' with { type: 'json' };
 import { sepolia } from 'viem/chains';
 import { ENS } from './ens.ts';
 
@@ -109,8 +110,33 @@ export async function unsignedExecution(pub: PublicClient, chain: Chain, account
   return { meta, typedData: buildMetaTxTypedData(meta, account, chain.id) };
 }
 
+/**
+ * The broadcaster reviews what the agent signed before it pays to submit it (ParticleCS: "a broadcaster
+ * that reviews the agent's result"). The only meta-tx an agent may hand it is addDisclosure on the
+ * registry: no value, the add operation type, a consent that expires in the future and within a year, and a
+ * 65-byte signature. Anything else (a removal or payTo change belongs on the time-locked path) is refused
+ * here, before the chain would refuse it at a cost. Returns the reason, or null when it may be broadcast.
+ */
+export function reviewExec(p: { target: string; value: bigint; operationType: string; executionSelector: string; executionParams: string }, registry: string, now = Math.floor(Date.now() / 1000)): string | null {
+  if (p.target.toLowerCase() !== registry.toLowerCase()) return 'target is not the AlihRegistry';
+  if (p.value !== 0n) return 'carries value';
+  if (p.executionSelector.toLowerCase() !== sel('add').toLowerCase()) return 'only addDisclosure may skip the time lock';
+  if (p.operationType.toLowerCase() !== opType('add').toLowerCase()) return 'operation type is not ALIH_ADD_DISCLOSURE';
+  try {
+    const [, , expiresAt, sig] = decodeAbiParameters(parseAbiParameters('bytes32, address, uint256, bytes'), p.executionParams as Hex);
+    if (expiresAt <= BigInt(now) || expiresAt > BigInt(now + 366 * 86400)) return 'consent expiry is in the past or more than a year out';
+    if ((sig.length - 2) / 2 !== 65) return 'consent signature is not 65 bytes';
+  } catch { return 'parameters do not decode as addDisclosure'; }
+  return null;
+}
+
 /** Broadcaster submits a signed meta-tx; the mined receipt is checked for the INNER status too. */
 export async function broadcast(pub: PublicClient, wallet: WalletClient, chain: Chain, account: Hex, kind: 'guard' | 'role' | 'exec', meta: MetaTransaction, signature: Hex, gasRpc?: PublicClient) {
+  if (kind === 'exec') {
+    const p = meta.txRecord?.params as any;
+    const why = p ? reviewExec(p, (SEPOLIA_DEPLOY as any).alihRegistry) : 'no transaction record';
+    if (why) throw new Error(`broadcaster refused the meta-tx: ${why}`);
+  }
   const functionName = { guard: 'guardConfigBatchRequestAndApprove', role: 'roleConfigBatchRequestAndApprove', exec: 'requestAndApproveExecution' }[kind];
   const data = encodeFunctionData({ abi: [...(ABIS as any).GuardController, ...(ABIS as any).RuntimeRBAC], functionName, args: [{ ...meta, signature }] });
   const from = wallet.account!.address;

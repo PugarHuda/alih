@@ -21,6 +21,10 @@ From building alih: three BasicAccounts on Sepolia (owner = a human in Rabby, br
 4. **`executionParams` excludes the selector.** It is obvious once known, but a full calldata blob is accepted and then fails.
 5. **The tx id of a time-locked request** has to be dug out of logs. A `txIdFromReceipt` exists for meta-txs; making it the documented path for `executeWithTimeLock` too would help.
 
+6. **Approving a request that is already COMPLETED reverts with no reason.** Our owner approved request #4 after the lock ([approve](https://sepolia.etherscan.io/tx/0x7bf9ff5dcc834c1f32ce1f31cb247ccd89a9255b46fcaba80c89be29ae3c0380), status COMPLETED). A second approve from the same console reverted with empty revert data ([tx](https://sepolia.etherscan.io/tx/0x31396807cd91e5c4b0e67abbc03bdd7fe23aa0e6139630c11d20f900f3e16954)), and `eth_estimateGas` returned garbage bytes as the reason, so the console fell back to a 30M gas limit and the wallet signed a transaction that could only fail. Only `getTransaction(txId).status === 5` told us why.
+   *Suggestion:* a named error such as `TxNotPending(status)`, and an SDK helper that checks the status before building an approve or cancel.
+7. **A broadcaster that reviews before it submits is easy to add, and worth a doc page.** Following the workshop's advice, our ops broadcaster now decodes every meta-tx an agent hands it and refuses anything but `addDisclosure` on the registry with a sane consent (removals and payTo changes must take the time-locked path). The guard would refuse them anyway, but on chain and at a cost; refusing them off chain is free. A short "broadcaster as reviewer" recipe in the docs would help others do the same.
+
 ## Note for the write-up
 
 Bloxchain is what makes alih's audited number hard to inflate after the fact: removing a disclosed account raises revenue, so it needs the human owner and a one-day delay, while the agent can still add disclosures at any time. Allowed and rejected actions with tx links are in the README.
