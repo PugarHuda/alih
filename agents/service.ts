@@ -269,7 +269,7 @@ async function namesPage() {
       payTo(name).catch(() => null), disclosed(name).catch(() => [] as string[]), textOf(name, 'agent-context').catch(() => ''),
       textOf(name, 'agent-endpoint[web]').catch(() => ''), textOf(name, 'alih.status').catch(() => ''),
       AGENT_IDS[name] ? ensip25(name, AGENT_IDS[name]).catch(() => null) : Promise.resolve(null),
-    ]);
+    ].map((p, i) => Promise.race([p, new Promise((r) => setTimeout(() => r(([null, null, [], '', '', '', null] as any[])[i]), 10_000))]))) as any[]; // ponytail: a slow read shows as empty, not a 503
     const ctl = biz?.[0] ?? '';
     const ctlLabel = Object.entries<any>(S.bloxchain).find(([k, x]) => k !== 'owner' && typeof x === 'string' && x.toLowerCase() === String(ctl).toLowerCase())?.[0];
     return `<tr><td><b>${escH(name)}</b>${status === 'pruned' || biz?.[4] ? ' <span class="tag">pruned</span>' : ''}<br><small>${escH(ctx)}</small></td>
