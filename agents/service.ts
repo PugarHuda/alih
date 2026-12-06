@@ -19,6 +19,7 @@ import { payTo, disclosed } from './shared/ens.ts';
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { SOURCE as VERIFIER_JS } from '../verifier/pnl.browser.ts';
 import { verifyPage } from './verify-page.ts';
+import { recordPage } from './record-page.ts';
 
 const FACILITATOR = process.env.X402_FACILITATOR_URL ?? 'https://api.testnet.blocky402.com';
 const ORIGIN = process.env.PUBLIC_ORIGIN ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:4021');
@@ -169,6 +170,8 @@ app.get('/.well-known/agent.json', (_req, res) => res.json({
 }));
 // Free: re-run a signed verdict in your own browser, against the mirror node, with the verifier's own source.
 app.get('/verify', (_req, res) => res.type('html').send(verifyPage()));
+// Teleprompter for the demo narration: records in the browser, uploads nothing.
+app.get('/record', (_req, res) => res.type('html').send(recordPage()));
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
 app.get('/books', async (_req, res) => res.json(await books()));

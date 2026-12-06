@@ -2,10 +2,10 @@
 // recordings in docs/video/ and fitted to that paragraph's voice track (trimmed, or the last frame held;
 // never sped up), plus captions from the script, timed by each sentence's share of the track.
 //
-// Voice tracks: docs/video/narration/01.(m4a|mp3|wav) … 10.*, one per paragraph of docs/VIDEO.md's
+// Voice tracks: docs/video/narration/01.(m4a|mp3|wav|webm) … 10.* (record them at /record), one per paragraph of docs/VIDEO.md's
 // narration. A missing track is estimated at 150 words a minute, so the cut can be previewed silent.
 //   node prep.ts && npx remotion studio src/index.ts
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = new URL('../', import.meta.url);
@@ -39,11 +39,12 @@ const VF = 'scale=1920:934,pad=1920:1080:0:73:color=0x1B2733,fps=30,format=yuv42
 
 const scenes = paras.map((text, i) => {
   const n = String(i + 1).padStart(2, '0');
-  const ext = ['m4a', 'mp3', 'wav'].find((e) => existsSync(new URL(`narration/${n}.${e}`, CLIPS)));
+  const ext = ['m4a', 'mp3', 'wav', 'webm'].find((e) => existsSync(new URL(`narration/${n}.${e}`, CLIPS)));
   let audio: string | null = null, voice: number;
   if (ext) {
-    audio = `audio/${n}.${ext}`;
-    copyFileSync(new URL(`narration/${n}.${ext}`, CLIPS), new URL(audio, PUB));
+    // Browser recordings (webm from /record) carry no duration header: re-encode every track to m4a.
+    audio = `audio/${n}.m4a`;
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', p(new URL(`narration/${n}.${ext}`, CLIPS)), '-ac', '1', '-ar', '48000', '-c:a', 'aac', '-b:a', '160k', p(new URL(audio, PUB))]);
     voice = probe(p(new URL(audio, PUB)));
   } else voice = text.split(/\s+/).length / 2.5;
   const duration = voice + GAP;
