@@ -18,7 +18,11 @@ import { waitUntil } from '@vercel/functions';
 import { dashboard } from './dashboard.ts';
 import { paidFetch, logCost } from './shared/pay.ts';
 import { books, counterparty } from './shared/books.ts';
-import { payTo, disclosed } from './shared/ens.ts';
+import { payTo, disclosed, textOf, erc7930 } from './shared/ens.ts';
+import { IDENTITY } from './shared/erc8004.ts';
+import { read } from './shared/alih.ts';
+import { parseAbi } from 'viem';
+import HEDERA from '../deployments/hedera-testnet.json' with { type: 'json' };
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { SOURCE as VERIFIER_JS } from '../verifier/pnl.browser.ts';
 import { verifyPage } from './verify-page.ts';
@@ -215,16 +219,37 @@ app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '4mb' }), asyn
 // (ENSIP-28, consent checked on chain when written), read through UniversalResolverV2. /verify uses it to audit
 // any ENS-named agent in the browser with its disclosures applied. Cached five minutes per name.
 const ensSeen = new Map<string, { at: number; out: Promise<any> }>();
+const AGENT_IDS: Record<string, number> = Object.fromEntries(Object.entries<any>((HEDERA as any).erc8004 ?? {}).filter(([, v]) => v?.agentId).map(([k, v]) => [`${k}.alih.eth`, v.agentId]));
+const tokenUriAbi = parseAbi(['function tokenURI(uint256 tokenId) view returns (string)']);
+/** ENSIP-25 both ways: the name carries agent-registration[registry][id], and the ERC-8004 registration names it back. */
+async function ensip25(name: string, agentId: number) {
+  const key = `agent-registration[${erc7930(296, IDENTITY)}][${agentId}]`;
+  const [ensSide, uri] = await Promise.all([textOf(name, key).catch(() => ''), read(IDENTITY, tokenUriAbi, 'tokenURI', [BigInt(agentId)]).catch(() => '')]);
+  let back = false;
+  if (typeof uri === 'string' && uri.startsWith('data:application/json;base64,')) {
+    try { back = (JSON.parse(Buffer.from(uri.slice(29), 'base64').toString()).services ?? []).some((x: any) => x.name === 'ENS' && String(x.endpoint).toLowerCase() === name); } catch {}
+  }
+  return { agentId, registry: `eip155:296:${IDENTITY}`, nameCarriesRecord: !!ensSide, registrationNamesThisName: back, verified: !!ensSide && back };
+}
 app.get('/ens/:name', async (req, res) => {
   const name = String(req.params.name).toLowerCase();
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name) || name.length > 100) return res.status(400).json({ error: 'give an ENS name like kopi.alih.eth' });
-  let e = ensSeen.get(name);
+  const asked = Number(req.query.agentId);
+  const agentId = Number.isInteger(asked) && asked > 0 && asked < 1e9 ? asked : AGENT_IDS[name];
+  const key = `${name}#${agentId ?? ''}`;
+  let e = ensSeen.get(key);
   if (!e || Date.now() - e.at > 300_000) {
-    e = { at: Date.now(), out: (async () => ({ name, hederaAccount: await payTo(name), disclosed: await disclosed(name), read: 'UniversalResolverV2 on Sepolia' }))() };
-    e.out.catch(() => ensSeen.delete(name));
-    ensSeen.set(name, e);
+    e = { at: Date.now(), out: (async () => ({ name, hederaAccount: await payTo(name), disclosed: await disclosed(name),
+      ensip25: agentId ? await ensip25(name, agentId) : null, read: 'UniversalResolverV2 on Sepolia; ERC-8004 identity on Hedera testnet' }))() };
+    e.out.catch(() => ensSeen.delete(key));
+    ensSeen.set(key, e);
   }
-  try { res.json(await e.out); } catch (err: any) { res.status(404).json({ error: String(err?.message ?? err).slice(0, 200) }); }
+  try { res.json(await e.out); } catch (err: any) {
+    // Only our own, known-safe messages go back; anything else (an RPC error may carry a URL) is logged here.
+    const m = String(err?.message ?? '');
+    if (!/ has no payment-preference$| is paid on chain \d+, not Hedera testnet$/.test(m)) console.error('ens', err);
+    res.status(404).json({ error: /has no payment-preference|is paid on chain/.test(m) ? m.slice(0, 120) : 'could not read that ENS name' });
+  }
 });
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.

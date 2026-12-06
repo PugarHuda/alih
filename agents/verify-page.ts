@@ -63,6 +63,7 @@ $('f').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const choice = new FormData($('f')).get('preset');
   let p = PRESETS.find((x) => x.id === choice);
+  let ensNote = '';
   if (choice === 'custom') {
     const a = $('acct').value.trim().toLowerCase();
     let business = a, disclosed = [];
@@ -72,6 +73,8 @@ $('f').addEventListener('submit', async (ev) => {
       const r = await fetch('/ens/' + encodeURIComponent(a)).then((x) => x.json()).catch(() => ({ error: 'could not reach ENS' }));
       if (r.error) { $('log').textContent = r.error; $('acct').focus(); return; }
       business = r.hederaAccount; disclosed = r.disclosed;
+      const e = r.ensip25;
+      ensNote = ' ' + a + ' pays to ' + business + ', discloses ' + disclosed.length + ' account(s)' + (e ? (e.verified ? '; ENSIP-25 verified both ways with ERC-8004 agent #' + e.agentId + ' on Hedera.' : '; ENSIP-25 not verified (name record ' + e.nameCarriesRecord + ', registration names it ' + e.registrationNamesThisName + ').') : '.');
     } else if (!/^0\\.0\\.\\d+$/.test(a)) { $('log').textContent = 'Enter a Hedera account like 0.0.12345 or an ENS name like kopi.alih.eth.'; $('acct').focus(); return; }
     const to = Math.floor(Date.now() / 1000), days = Math.min(7, Math.max(1, Number($('days').value) || 7));
     p = { label: a, opts: { business, disclosed, from: String(to - days * 86400), to: String(to), method: 'alih-2' } };
@@ -83,7 +86,7 @@ $('f').addEventListener('submit', async (ev) => {
   try {
     const a = await audit(get, p.opts);
     const h = hashOf(a), secs = ((performance.now() - t0) / 1000).toFixed(1);
-    $('log').textContent = reads + ' mirror-node requests in ' + secs + ' s, all from this browser.';
+    $('log').textContent = reads + ' mirror-node requests in ' + secs + ' s, all from this browser.' + ensNote;
     const match = p.expect ? (h === p.expect
       ? '<p class="verdict ok">Same hash as the one ' + esc(p.signed) + '.</p>'
       : '<p class="verdict no">Different hash from the one ' + esc(p.signed) + '.</p>') : '';
