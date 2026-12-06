@@ -1,9 +1,10 @@
 // /record: a teleprompter for the demo narration. Each paragraph of docs/VIDEO.md is recorded on its own
 // in the browser (MediaRecorder) and downloaded as NN.webm for video/prep.ts. Nothing is uploaded.
-import { readFileSync } from 'node:fs';
+// The paragraphs come from a JSON copy of docs/VIDEO.md's narration (a JSON import is bundled on Vercel; a
+// file read is not). agents/narration.test.ts fails when the two drift.
+import NARRATION from './narration.json' with { type: 'json' };
 
-const md = readFileSync(new URL('../docs/VIDEO.md', import.meta.url), 'utf8');
-export const PARAGRAPHS = [...md.split('## Narration')[1].matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
+export const PARAGRAPHS: string[] = NARRATION;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export const recordPage = () => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
