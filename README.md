@@ -49,6 +49,8 @@ Live: **https://alih-sooty.vercel.app** (dashboard in a browser; JSON for agents
 
 ### Hedera: Most Profitable Agent / Smartest DeFi Agent
 
+In the Agentic Markets workshop on ERC-8004, Hedera's Jake Hall called the Validation Registry "a bit like the reputation for the reputation", because reputation alone is easy to fake. alih fills it with audit verdicts that anyone can recompute from the mirror node, and puts a bond behind them.
+
 | Requirement | Evidence |
 |---|---|
 | Agent with its own Hedera account that earns and spends | Each agent has its own ECDSA account (table above). `kopi` earns x402 fees; `beli` and `audit` pay x402 and swap. |
