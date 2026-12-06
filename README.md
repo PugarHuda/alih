@@ -144,6 +144,7 @@ It runs the other way too: we asked Spread for an HBAR/USD signal, and they ship
 
 ## What alih does not bound
 
+- **Recovery is the owner's own key.** The four Bloxchain accounts were minted with `recovery = owner`, so losing the owner's key cannot be recovered yet. A separate recovery key is a one-day time-locked change the owner signs.
 - **The business names carry no `alias`, `description` or `avatar` records.** Each name's resolver lets only AlihRegistry and the agent's three `agent-*` keys write, and the registry has no generic text setter; adding one means redeploying the registry and respawning the names. `agent-context` carries the description today.
 - **The audit sees only on-chain relationships.** A wallet funded through an exchange, or by a friend, is invisible to E1/E2. The ENSIP-28 list and the bond shift the risk to the seller; they do not remove it.
 - **The quorum is trusted.** Two of three reviewers carry Hedera outcomes to Sepolia; it is not a light client. Today all three reviewer keys are the builder's (`audit`, a second auditor key, and a human key).
