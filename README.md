@@ -123,6 +123,8 @@ Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file 
 - an integrator asked for the brief's schema and a per-call receipt. Shipped the same day: `schema: alih.brief/1`, `issuedAt`/`validUntil`, an `evidence` block (amount, payTo, request) and an `X-Alih-Body-Sha256` header;
 - a lending agent's team matched kopi to their lender, a buyer that needs revenue it can trust.
 
+It runs the other way too: we asked Spread for an HBAR/USD signal, and they shipped one the same afternoon (SaucerSwap's pool against Chainlink's feed). The brief buys it now as a third source (`oracleGap`).
+
 **Next.**
 1. USDC prices next to HBAR.
 2. Mainnet: Blocky402 runs there, and the verifier only reads the mirror node.
