@@ -135,8 +135,6 @@ It runs the other way too: we asked Spread for an HBAR/USD signal, and they ship
 
 ## Related work
 
-- **Provenue** (audit.provenue.eth, built at the same event) audits agent revenue too. We bought its audit of ramai over x402 and show it on the dashboard as a second opinion: it flags the same two hidden wallets. alih adds a bond that is slashed on a proven overclaim, a 2-of-3 quorum that carries the outcome to the ENS name, a disclosure list the agent can add to but never shrink alone, and a sale that completed with the name moved.
-- **Kashf** (kashf.dev, also at this event) keeps an agent's books on HCS and shows which revenue came from someone else. alih reaches the same split from the mirror node, then prices it: a bond, a sale, an earn-out and a name that moves with the money.
 - **Quality of earnings** reviews in M&A are the off-chain version of this: a buyer's accountant separates recurring arm's-length revenue from related-party and one-off income before a price is agreed, and an earn-out pays part of the price only if the revenue continues. alih does both from public chain data.
 - **On-chain analytics** (Artemis, TRM, Fianza and others) label wallets and flows; alih uses only what Hedera records about account creation and funding, so every finding is a mirror-node query anyone can repeat.
 

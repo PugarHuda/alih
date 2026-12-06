@@ -158,7 +158,7 @@ ${own ? `<h2>Our own books, held to the same rule</h2>
 <p class="caption">A floor, not a ceiling: like our own agents, wallets created from the Hedera portal cannot be linked on chain.</p>
 
 <h2>A second opinion</h2>
-<p>We bought an independent audit of ramai from another team's auditor, audit.provenue.eth, over x402 (${a(hashTxId(P.paidTx), 'payment')}). Its verdict: <b>${esc(P.report.report.result.verdict)}</b>, ${(P.report.report.result.verifiedShareBps / 100).toFixed(0)}% verified external revenue. It flags the same two hidden wallets. Its wider graph also counts the court contract and a SaucerSwap pool as related to ramai; alih treats contracts as counterparties, not owners.</p>
+<p>We bought an independent audit of ramai from another team's auditor over x402 (${a(hashTxId(P.paidTx), 'payment')}). Its verdict: <b>${esc(P.report.report.result.verdict)}</b>, ${(P.report.report.result.verifiedShareBps / 100).toFixed(0)}% verified external revenue. It flags the same two hidden wallets. Its wider graph also counts the court contract and a SaucerSwap pool as related to ramai; alih treats contracts as counterparties, not owners.</p>
 
 ${h.v2?.demo?.resolve ? (() => {
   const d = h.v2.demo, e = d.verdict, price = Number(d.price) / 1e6, held = Number(d.holdback) / 1e6, claim = Number(d.claimTinybar);
