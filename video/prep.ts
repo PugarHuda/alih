@@ -29,7 +29,7 @@ const SEG: [string, number, number][][] = [
   [['07a-refused', 1, 14], ['07b-before-release', 1, 7], ['7c-a', 1, 4.5], ['7c-b', 1, 5.6]],
   [['06-08-timeline', 22, 39.4]],
   [['09a-earnout', 2, 19], ['09b-bazaar', 2, 12], ['09c-books', 0, 12.2]],
-  [['01-02-hero', 0, 10]],
+  [['10-ens-live', 41.5, 56]],
 ];
 if (SEG.length !== paras.length) throw new Error(`${paras.length} paragraphs but ${SEG.length} scenes`);
 

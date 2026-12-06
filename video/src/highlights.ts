@@ -24,6 +24,6 @@ export const CALLOUTS: Callout[][] = [
   [],
   // 9 earn-out paragraph, then our books: 0.1 HBAR from outside, net -2.7
   [{ from: 2, to: 10, box: [500, 150, 740, 260] }, { from: 28.5, to: 38, box: [500, 350, 900, 150], zoom: 1.25 }],
-  // 10
-  [],
+  // 10 the ENS app resolving kopi.live.alih.eth: avatar and the live audit, answered over CCIP-read
+  [{ from: 2.6, to: 7, box: [530, 500, 860, 212], zoom: 1.25 }],
 ];
