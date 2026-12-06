@@ -55,6 +55,7 @@ export async function dashboard() {
   const fb = Object.fromEntries((h.erc8004Feedback ?? []).map((f: any) => [f.biz, f]));
   const [biz, own] = await Promise.all([Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live)), books().catch((e) => (console.error('books', e), null))]);
   const req = (s.bloxchain.requests ?? [])[0];
+  const hijack = (s.bloxchain.requests ?? []).find((r: any) => r.kind === 'setPayTo' && r.cancelTx);
   const max = ramai.claimed;
   const bar = (n: number, cls: string) => `<span class="bar ${cls}" style="--w:${((n / max) * 100).toFixed(2)}%"></span>`;
 
@@ -176,6 +177,9 @@ ${s.eas ? `<h2>Every verdict, attested on Sepolia</h2>
 ${req?.approveTx ? `<h2>Approved by the owner, after the lock</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. The owner's early approve was refused (BeforeReleaseTime, above). Once the one-day lock ended, the human owner approved it from their wallet ${a(eth(req.approveTx), 'approve')}, and the Bloxchain account ran the removal.</p></div>` : req ? `<h2>Waiting for the owner</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}
+
+${hijack ? `<h2>A stolen key, cancelled by the owner</h2>
+<div class="pending"><p>To show what a stolen agent key can do, beli's agent key asked to point ${esc(hijack.name)}.alih.eth's payments at 0x…dEaD ${a(eth(hijack.tx), 'request')}. It can only ask: the change waits a day behind beli's Bloxchain account. The human owner cancelled it from their wallet the same evening ${a(eth(hijack.cancelTx), 'cancel')}, and ${esc(hijack.name)}'s payment address never changed.</p></div>` : ''}
 
 <footer><p>Hedera testnet: AlihCourt ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihCourt}`, short(h.contracts.AlihCourt))}, AlihMarket ${a(`https://hashscan.io/testnet/contract/${h.contracts.AlihMarket}`, short(h.contracts.AlihMarket))}${h.v2?.ids ? `, AlihMarket2 ${a(`https://hashscan.io/testnet/contract/${h.v2.ids.AlihMarket2}`, h.v2.ids.AlihMarket2)}` : ""}. Sepolia: AlihRegistry ${a(ethAddr(s.alihRegistry), short(s.alihRegistry))}. Buy a brief: <code>GET /kopi/v1/brief</code> (x402, 0.1 HBAR). Audit any Hedera account: <code>GET /audit/v1/pnl?account=0.0.N</code> (x402, 0.05 HBAR), check a signed verdict in your own browser on ${a('/verify', '/verify')}, or try it free on ${a('/audit/try?biz=ramai', 'ramai')} and ${a('/audit/try?biz=kopi', 'kopi')}. Discovery: ${a('/.well-known/ucp', 'UCP profile')}, ${a('https://api.testnet.blocky402.com/discovery/resources', 'Blocky402 bazaar')}. ${a('https://github.com/PugarHuda/alih', 'Source')}.</p></footer>
 </main></html>`;

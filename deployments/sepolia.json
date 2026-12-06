@@ -75,6 +75,20 @@
         "approvedAt": 1796565528,
         "approvedBy": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E",
         "note": "A second approve (0x31396807cd91e5c4b0e67abbc03bdd7fe23aa0e6139630c11d20f900f3e16954) reverted: the request was already completed."
+      },
+      {
+        "biz": "beli",
+        "name": "kopi",
+        "kind": "setPayTo",
+        "txId": 3,
+        "what": "setPayTo(kopi.alih.eth \u2192 0x000000000000000000000000000000000000dEaD on Hedera)",
+        "requestedBy": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
+        "tx": "0xcf4453ba82fdc397d29e7c442e868f9a3af4efd8884971f049912b14f0b6396d",
+        "releaseTime": 1796655948,
+        "status": "CANCELLED",
+        "cancelTx": "0x294c3fe028f2673099bfc22367f6522bfc17f44db95a45631bcbc5e4756620d3",
+        "cancelledAt": 1796569596,
+        "cancelledBy": "0x39D2bae5EAedA9283535dDC98F1991c81eD5Cd7E"
       }
     ],
     "audit": "0x11e2041c121C17C8dA15e67E0DF9e38a4B5E9bcB"
