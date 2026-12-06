@@ -30,14 +30,14 @@ button.rec{background:var(--bad)}button:focus-visible,a:focus-visible{outline:3p
 </style>
 <main>
 <h1>Record the narration</h1>
-<p>One paragraph per take. Press record, read it in your own voice at a calm pace, press stop. Listen back, redo it if you want, then press <b>Send to Claude</b>: on the local page (<code>localhost:4021/record</code>) each take is saved straight into <code>docs/video/narration/</code>. On the public page there is nowhere to send it, so download each take instead. Nothing goes to any server but your own machine.</p>
+<p>One paragraph per take. Press record, read it in your own voice at a calm pace, press stop. Listen back, redo it if you want, each take is sent to Claude as soon as you stop (iPhone works: open the owner link in Safari). Without the owner link, download each take instead.</p>
 <p class="meta">After you press record, a 3-second countdown runs, then recording starts. The highlighted word shows the pace to read at; it pauses a little at each full stop. Set the pace at the bottom. Tip: a quiet room and a headset mic.</p>
 ${PARAGRAPHS.map((t, i) => {
   const n = String(i + 1).padStart(2, '0'), target = Math.round(t.split(/\s+/).length / 2.5);
   return `<section class="take" id="t${n}" data-n="${n}">
 <div class="n">Take ${n} (about ${target} s)</div>
 <p class="text">${t.split(' ').map((w) => `<span class="w">${esc(w)}</span>`).join(' ')}</p>
-<div class="row"><button class="go">Record</button><span class="meta time">not recorded</span><audio controls hidden></audio><a class="dl" hidden download="${n}.webm">Download ${n}.webm</a></div>
+<div class="row"><button class="go">Record</button><span class="meta time">not recorded</span><audio controls hidden></audio><a class="dl" hidden download="${n}">Download take ${n}</a></div>
 </section>`;
 }).join('\n')}
 </main>
@@ -112,12 +112,15 @@ document.querySelectorAll('.take .go').forEach((b) => b.onclick = async () => {
 });
 // Send takes to the local server, which saves them for video/prep.ts. Each take is also sent as soon as it stops.
 let local = false;
-fetch('/record/local').then((r) => { local = r.status === 204; if (!local) { const b = document.getElementById('send'); b.disabled = true; b.title = 'open localhost:4021/record to send takes'; document.getElementById('sent').textContent = 'public page: download each take'; } });
+// The owner's link carries #t=<token>; it is sent as a header, never in a URL the server logs.
+const token = new URLSearchParams(location.hash.slice(1)).get('t') || '';
+const auth = token ? { 'x-record-token': token } : {};
+fetch('/record/can-send', { headers: auth }).then((r) => { local = r.status === 204; if (!local) { const b = document.getElementById('send'); b.disabled = true; b.title = 'open the owner link to send takes'; document.getElementById('sent').textContent = 'no send link: download each take'; } });
 async function send(n) {
   const t = takes[n]; if (!local || !t) return false;
-  const r = await fetch('/record/take/' + n, { method: 'POST', headers: { 'content-type': t.blob.type || 'audio/webm' }, body: t.blob });
+  const r = await fetch('/record/take/' + n, { method: 'POST', headers: { ...auth, 'content-type': (t.blob.type || 'audio/webm').split(';')[0] }, body: t.blob });
   t.sent = r.ok; return r.ok;
 }
-function sentStatus() { const s = Object.keys(takes).filter((n) => takes[n].sent); document.getElementById('sent').textContent = local ? s.length + ' sent' : 'public page: download each take'; }
+function sentStatus() { const s = Object.keys(takes).filter((n) => takes[n].sent); document.getElementById('sent').textContent = local ? s.length + ' sent to Claude' : 'no send link: download each take'; }
 document.getElementById('send').onclick = async () => { for (const n of Object.keys(takes)) await send(n); sentStatus(); };
 </script>`;

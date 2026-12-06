@@ -4,7 +4,9 @@
 //   node agents/service.ts            (port 4021)
 import express from 'express';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { timingSafeEqual } from 'node:crypto';
+import { put } from '@vercel/blob';
 import { privateKeyToAccount } from 'viem/accounts';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
@@ -173,22 +175,39 @@ app.get('/.well-known/agent.json', (_req, res) => res.json({
 app.get('/verify', (_req, res) => res.type('html').send(verifyPage()));
 // Teleprompter for the demo narration: records in the browser, uploads nothing.
 app.get('/record', (_req, res) => res.type('html').send(recordPage()));
-// Local only: a take sent from /record lands in docs/video/narration/ for video/prep.ts. Not on Vercel (no disk),
-// and only from this machine.
-const LOCAL_TAKES = !process.env.VERCEL;
-// Loopback socket, a localhost Host header (defeats DNS rebinding), and a same-host Origin when one is sent.
+// A take sent from /record: on this machine it lands in docs/video/narration/; on Vercel (a phone has no
+// localhost) it goes to the project's private Blob store under narration/, for scripts/pull-narration.ts.
+// Allowed from this machine (loopback socket, localhost Host, same-host Origin: no DNS rebinding), or from
+// anywhere with the per-deployment RECORD_TOKEN, which only the owner's link carries.
 const LOCAL_HOSTS = ['localhost:4021', '127.0.0.1:4021'];
-const fromHere = (req: express.Request) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+const fromHere = (req: express.Request) => !process.env.VERCEL && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
   && LOCAL_HOSTS.includes(req.headers.host ?? '') && (!req.headers.origin || LOCAL_HOSTS.map((h) => `http://${h}`).includes(req.headers.origin));
-app.get('/record/local', (req, res) => res.status(LOCAL_TAKES && fromHere(req) ? 204 : 404).end());
-app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '25mb' }), (req, res) => {
-  const n = req.params.n;
-  if (!LOCAL_TAKES || !fromHere(req)) return res.status(404).end();
-  if (!/^(0[1-9]|10)$/.test(n) || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'take 01-10, audio body' });
-  const dir = new URL('../docs/video/narration/', import.meta.url);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(new URL(`${n}.webm`, dir), req.body);
-  res.json({ saved: `docs/video/narration/${n}.webm`, bytes: req.body.length });
+const tokenOk = (req: express.Request) => {
+  const want = process.env.RECORD_TOKEN, got = String(req.headers['x-record-token'] ?? '');
+  return !!want && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+};
+const canSend = (req: express.Request) => fromHere(req) || tokenOk(req);
+const EXT: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/aac': 'm4a', 'audio/x-m4a': 'm4a', 'audio/webm': 'webm', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' };
+app.get('/record/can-send', (req, res) => res.status(canSend(req) ? 204 : 404).end());
+// 4 MB keeps a take under Vercel's request body limit; a minute of speech is far smaller.
+app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '4mb' }), async (req, res) => {
+  const n = req.params.n, ext = EXT[String(req.headers['content-type']).split(';')[0]];
+  if (!canSend(req)) return res.status(404).end();
+  if (!/^(0[1-9]|10)$/.test(n) || !ext || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'take 01-10, an audio body' });
+  try {
+    if (process.env.VERCEL) {
+      const b = await put(`narration/${n}.${ext}`, req.body, { access: 'private', allowOverwrite: true, contentType: String(req.headers['content-type']) });
+      return res.json({ saved: b.pathname, bytes: req.body.length });
+    }
+    const dir = new URL('../docs/video/narration/', import.meta.url);
+    mkdirSync(dir, { recursive: true });
+    for (const e of new Set(Object.values(EXT))) rmSync(new URL(`${n}.${e}`, dir), { force: true }); // one file per take
+    writeFileSync(new URL(`${n}.${ext}`, dir), req.body);
+    res.json({ saved: `docs/video/narration/${n}.${ext}`, bytes: req.body.length });
+  } catch (e) {
+    console.error('record take', e);
+    res.status(502).json({ error: 'could not save the take' });
+  }
 });
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
