@@ -3,6 +3,7 @@
 //
 //   node agents/service.ts            (port 4021)
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { privateKeyToAccount } from 'viem/accounts';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
@@ -268,6 +269,14 @@ app.get('/audit/try', async (req, res) => {
   try { res.json({ name: `${biz}.alih.eth`, cachedAt: new Date(t.at).toISOString(), ...(await t.out) }); }
   catch (e) { console.error('audit/try', e); res.status(502).json({ error: 'audit could not finish' }); }
 });
-for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (_req, res) => res.json({ business: `${biz}.alih.eth`, ...(await brief()) }));
+// Asked for by a buyer's agent: a schema version to pin, a validity window, and per-call evidence it can
+// re-check later. The payment tx id is in the PAYMENT-RESPONSE header; the body's hash is in X-Alih-Body-Sha256.
+const BRIEF_TTL = 300; // seconds; the network rate moves hourly, the DEX price faster
+for (const biz of BUSINESSES) app.get(`/${biz}/v1/brief`, async (req, res) => {
+  const b = await brief(), issuedAt = new Date();
+  const body = JSON.stringify({ schema: 'alih.brief/1', business: `${biz}.alih.eth`, ...b, issuedAt: issuedAt.toISOString(), validUntil: new Date(+issuedAt + BRIEF_TTL * 1000).toISOString(),
+    evidence: { network: 'hedera:testnet', asset: 'HBAR', amountTinybar: PRICE_TINYBAR, payTo: await payToOf(biz), request: `${req.method} ${req.path}` } });
+  res.set('X-Alih-Body-Sha256', createHash('sha256').update(body).digest('hex')).type('json').send(body);
+});
 
 if (import.meta.main) app.listen(4021, () => console.log('alih businesses on :4021'));
