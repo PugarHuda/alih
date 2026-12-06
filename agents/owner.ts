@@ -4,17 +4,18 @@
 // No key in this process can act as the owner: every owner action is signed in the browser wallet.
 //   node agents/owner.ts      then open http://127.0.0.1:4023
 import express from 'express';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createPublicClient, createWalletClient, http, parseAbi, verifyTypedData, zeroHash, encodeFunctionData, type Hex } from 'viem';
 import { sepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ABIS } from '@bloxchain/sdk';
-import { mintTx, guardBatch, roleBatch, unsignedMeta, broadcast, estimate } from './shared/blox.ts';
+import { mintTx, guardBatch, roleBatch, recoveryBatch, unsignedMeta, broadcast, estimate } from './shared/blox.ts';
 import { ENS, SEPOLIA_RPC } from './shared/ens.ts';
 import { agent, type Role } from './shared/hedera.ts';
 
 process.loadEnvFile(new URL('../.env.ops', import.meta.url));
+if (existsSync(new URL('../.env.recovery', import.meta.url))) process.loadEnvFile(new URL('../.env.recovery', import.meta.url));
 const OUT = new URL('../deployments/sepolia.json', import.meta.url);
 const load = () => JSON.parse(readFileSync(OUT, 'utf8'));
 const save = (d: any) => writeFileSync(OUT, JSON.stringify(d, null, 2) + '\n');
@@ -24,7 +25,7 @@ const pub = createPublicClient({ chain: sepolia, transport: http(SEPOLIA_RPC) })
 const wallet = createWalletClient({ account: ops, chain: sepolia, transport: http(SEPOLIA_RPC) });
 
 const ACCOUNTS: Record<string, { index: number; role: Role }> = { kopi: { index: 0, role: 'KOPI' }, ramai: { index: 1, role: 'RAMAI' }, beli: { index: 2, role: 'BELI' }, audit: { index: 3, role: 'AUDIT' } };
-const STEPS = ['mint', 'guard', 'role'] as const;
+const STEPS = ['mint', 'guard', 'role', 'recovery'] as const;
 const accountOf = (biz: string) => load().bloxchain[biz] as Hex;
 const stateOf = (biz: string) => (load().bloxchain.setup ??= {})[biz] ?? {};
 const mark = (biz: string, step: string, v: any) => { const d = load(); ((d.bloxchain.setup ??= {})[biz] ??= {})[step] = v; save(d); };
@@ -53,6 +54,15 @@ app.post('/api/prepare', async (req, res) => {
     }
     if (!stateOf(biz).mint) return res.status(409).json({ error: 'mint first' });
     if (step === 'role' && !stateOf(biz).guard) return res.status(409).json({ error: 'guard batch first' });
+    if (step === 'recovery') {
+      // A recovery wallet separate from the owner's (its key lives in .env.recovery, meant to be moved offline).
+      const rec = process.env.RECOVERY_ADDRESS as Hex;
+      if (!/^0x[0-9a-fA-F]{40}$/.test(rec ?? '')) return res.status(400).json({ error: 'set RECOVERY_ADDRESS (.env.recovery)' });
+      const { meta, typedData } = await unsignedMeta(pub, sepolia, account, H, recoveryBatch(rec));
+      const token = randomUUID();
+      pending.set(token, { biz, step, meta, typedData });
+      return res.json({ kind: 'sign', token, typedData: json(typedData), summary: `Recovery of ${biz}'s account becomes ${rec}, a key separate from the owner's: it can start an ownership transfer if the owner's key is lost` });
+    }
     const a = agent(ACCOUNTS[biz].role); a.client.close();
     const b = step === 'guard' ? guardBatch(pub, load().alihRegistry) : await roleBatch(pub, a.evm!);
     const { meta, typedData } = await unsignedMeta(pub, sepolia, account, H, b);

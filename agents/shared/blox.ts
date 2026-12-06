@@ -10,9 +10,10 @@ import {
   encodeCreateRole, encodeAddWallet, encodeAddFunctionToRole, GuardConfigActionType, RoleConfigActionType,
   GUARD_CONTROLLER_FUNCTION_SELECTORS as GC, GUARD_CONTROLLER_OPERATION_TYPES as GC_OP,
   RUNTIME_RBAC_FUNCTION_SELECTORS as RB, RUNTIME_RBAC_OPERATION_TYPES as RB_OP, readInnerOutcomes, ABIS,
+  SECURITY_FUNCTION_SELECTORS, OPERATION_TYPES,
   type MetaTransaction,
 } from '@bloxchain/sdk';
-import { createPublicClient, http, encodeFunctionData, parseAbi, keccak256, toHex, toFunctionSelector, zeroHash, decodeAbiParameters, parseAbiParameters, type Hex, type PublicClient, type WalletClient, type Chain } from 'viem';
+import { createPublicClient, http, encodeFunctionData, parseAbi, keccak256, toHex, toFunctionSelector, zeroHash, decodeAbiParameters, parseAbiParameters, encodeAbiParameters, type Hex, type PublicClient, type WalletClient, type Chain } from 'viem';
 import SEPOLIA_DEPLOY from '../../deployments/sepolia.json' with { type: 'json' };
 import { sepolia } from 'viem/chains';
 import { ENS } from './ens.ts';
@@ -131,14 +132,14 @@ export function reviewExec(p: { target: string; value: bigint; operationType: st
 }
 
 /** Broadcaster submits a signed meta-tx; the mined receipt is checked for the INNER status too. */
-export async function broadcast(pub: PublicClient, wallet: WalletClient, chain: Chain, account: Hex, kind: 'guard' | 'role' | 'exec', meta: MetaTransaction, signature: Hex, gasRpc?: PublicClient) {
+export async function broadcast(pub: PublicClient, wallet: WalletClient, chain: Chain, account: Hex, kind: 'guard' | 'role' | 'exec' | 'recovery', meta: MetaTransaction, signature: Hex, gasRpc?: PublicClient) {
   if (kind === 'exec') {
     const p = meta.txRecord?.params as any;
     const why = p ? reviewExec(p, (SEPOLIA_DEPLOY as any).alihRegistry) : 'no transaction record';
     if (why) throw new Error(`broadcaster refused the meta-tx: ${why}`);
   }
-  const functionName = { guard: 'guardConfigBatchRequestAndApprove', role: 'roleConfigBatchRequestAndApprove', exec: 'requestAndApproveExecution' }[kind];
-  const data = encodeFunctionData({ abi: [...(ABIS as any).GuardController, ...(ABIS as any).RuntimeRBAC], functionName, args: [{ ...meta, signature }] });
+  const functionName = { guard: 'guardConfigBatchRequestAndApprove', role: 'roleConfigBatchRequestAndApprove', exec: 'requestAndApproveExecution', recovery: 'updateRecoveryRequestAndApprove' }[kind];
+  const data = encodeFunctionData({ abi: [...(ABIS as any).GuardController, ...(ABIS as any).RuntimeRBAC, ...(ABIS as any).SecureOwnable], functionName, args: [{ ...meta, signature }] });
   const from = wallet.account!.address;
   const req = { account: from, to: account, data };
   const gas = gasRpc ? (await gasRpc.estimateGas(req) * 13n) / 10n : await estimate(req);
@@ -146,3 +147,9 @@ export async function broadcast(pub: PublicClient, wallet: WalletClient, chain: 
   const rx = await pub.waitForTransactionReceipt({ hash });
   return { hash, status: rx.status, gasUsed: rx.gasUsed, inner: readInnerOutcomes(rx as any) };
 }
+
+/** The owner's meta-tx that makes `newRecovery` the account's recovery wallet (no time lock: owner-signed, broadcast). */
+export const recoveryBatch = (newRecovery: Hex): Batch => ({
+  handler: SECURITY_FUNCTION_SELECTORS.UPDATE_RECOVERY_META_SELECTOR as Hex, op: OPERATION_TYPES.RECOVERY_UPDATE as Hex,
+  exec: SECURITY_FUNCTION_SELECTORS.UPDATE_RECOVERY_SELECTOR as Hex, params: encodeAbiParameters([{ type: 'address' }], [newRecovery]), gas: 3_000_000n,
+});
