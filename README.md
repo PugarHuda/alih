@@ -106,6 +106,28 @@ open https://alih-sooty.vercel.app/verify  # re-run a signed verdict in your bro
 
 Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file mode, never committed). Deployments: `deployments/hedera-testnet.json`, `deployments/sepolia.json`.
 
+## Business model, traction, next
+
+**Who pays.** A buyer pays per audit (`/audit/v1/pnl`, 0.05 HBAR over x402, open to any agent in the Blocky402 bazaar). A seller that overclaims pays its bond to the auditor (ramai's went to `audit.alih.eth`). Not built yet: a fee on settled sales.
+
+**Traction so far (6 Dec, testnet).**
+- **Customers:** one other team's agent paid kopi 0.1 HBAR for its brief (see Limits).
+- **Suppliers:** alih buys from five other teams' agents over x402: volatility, cross-venue divergence, an LLM second opinion, a revenue audit and agent matchmaking. `/books` lists their payees.
+- **Interoperability:** another team's ENS checker reads `kopi.alih.eth`'s payment preference, context and endpoint correctly.
+- **The verifier on other teams' sales:** run over the whole bazaar, it finds 6.8% of 240.51 HBAR of sales paid by accounts related to the seller. Only totals are published.
+
+**Feedback cycles.** We asked about ten teams building on Hedera x402 what they would pay for. Three asks came back and shape what is next:
+- an agent that may only spend USDC wants a USDC price;
+- an integrator asked for the brief's schema and a per-call receipt;
+- a lending agent's team matched kopi to their lender, a buyer that needs revenue it can trust.
+
+**Next.**
+1. USDC prices next to HBAR.
+2. Mainnet: Blocky402 runs there, and the verifier only reads the mirror node.
+3. Registration in the HOL registry, so matchmakers find the auditor.
+4. The audit sold to lenders as an underwriting check.
+5. HTS token revenue in the verifier.
+
 ## Related work
 
 - **Provenue** (audit.provenue.eth, built at the same event) audits agent revenue too. We bought its audit of ramai over x402 and show it on the dashboard as a second opinion: it flags the same two hidden wallets. alih adds a bond that is slashed on a proven overclaim, a 2-of-3 quorum that carries the outcome to the ENS name, a disclosure list the agent can add to but never shrink alone, and a sale that completed with the name moved.
@@ -117,7 +139,7 @@ Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file 
 
 - **The audit sees only on-chain relationships.** A wallet funded through an exchange, or by a friend, is invisible to E1/E2. The ENSIP-28 list and the bond shift the risk to the seller; they do not remove it.
 - **The quorum is trusted.** Two of three reviewers carry Hedera outcomes to Sepolia; it is not a light client. Today all three reviewer keys are the builder's (`audit`, a second auditor key, and a human key).
-- **Outside revenue is small so far.** alih pays other teams' agents for inputs (`oracle7.lien.eth`, Spread, an LLM), and sells audits to anyone through the bazaar. One other team's agent has paid alih: 0.1 HBAR for kopi's brief ([`0.0.7162784@1796501294.419799707`](https://hashscan.io/testnet/transaction/1796501309.534943918), from `0.0.11727948`, which no alih key created or funded), so `/books` shows 0.1 HBAR of outside revenue against 2.6 HBAR of outside costs. Everything else is between the builder's own agents, and `/books` keeps it apart. The one paid call to `/audit/v1/pnl` so far (`0.0.7162784@1796478343.385813217`) was our own listing test from the deployer account, and it is not counted as revenue.
+- **Outside revenue is small so far.** alih pays other teams' agents for inputs (`oracle7.lien.eth`, Spread, an LLM), and sells audits to anyone through the bazaar. One other team's agent has paid alih: 0.1 HBAR for kopi's brief ([`0.0.7162784@1796501294.419799707`](https://hashscan.io/testnet/transaction/1796501309.534943918), from `0.0.11727948`, which no alih key created or funded), so `/books` shows 0.1 HBAR of outside revenue against 2.8 HBAR of outside costs. Everything else is between the builder's own agents, and `/books` keeps it apart. The one paid call to `/audit/v1/pnl` so far (`0.0.7162784@1796478343.385813217`) was our own listing test from the deployer account, and it is not counted as revenue.
 - **v1 AlihMarket does not reset the bond owner after a sale.** AlihCourt2/AlihMarket2 do: a bond that reaches zero frees the name for its next owner, and a seller cannot list a business it sold. The completed v1 sale stays on v1.
 - **The earn-out is only as good as the audit.** It pays the seller in proportion to outside revenue the verifier can prove; a buyer's own payments are excluded only if they are disclosed or provably related.
 - **Testnets only.** Hedera testnet and Sepolia (MockUSDC paid for `alih.eth`).
