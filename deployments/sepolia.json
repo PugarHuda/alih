@@ -54,12 +54,14 @@
       "beli": {
         "mint": "0x690a9f128623b0d20b1fb16ddc50c1cb86b14511c3f6feb2e33ec75aadcfd0be",
         "guard": "0x986a847b5ecd91f5fed493b8a573a1d51fe84985d60d06f16cfedd154d057a6d",
-        "role": "0xbc202af5cd4d5203f2da62ee10b82ec2baa4eed60d7901d0fcaf11c580b23bd8"
+        "role": "0xbc202af5cd4d5203f2da62ee10b82ec2baa4eed60d7901d0fcaf11c580b23bd8",
+        "recovery": "0xcbd061635161550a83c7fb94f06ada9b50dcd6fe0847cfa32b6e4c495098b643"
       },
       "audit": {
         "mint": "0x01a7a77894e8df0b4dd1c248fa66368412e12593d4d1358c1b49479ad8648dae",
         "guard": "0xf4c05d4210f3a5604f66a810ec208dadce6d8c9e33c6b385d89ef8f106ac03b9",
-        "role": "0x87a5844bcebf288f0a8f2b16c2e70282bd35c6871be099cbdc9beb9b13da3fc1"
+        "role": "0x87a5844bcebf288f0a8f2b16c2e70282bd35c6871be099cbdc9beb9b13da3fc1",
+        "recovery": "0x2411814338b4e602770b35e88571f28edc063fcf13ef9f84e95fcb048c62509e"
       }
     },
     "requests": [
@@ -81,7 +83,7 @@
         "name": "kopi",
         "kind": "setPayTo",
         "txId": 3,
-        "what": "setPayTo(kopi.alih.eth \u2192 0x000000000000000000000000000000000000dEaD on Hedera)",
+        "what": "setPayTo(kopi.alih.eth → 0x000000000000000000000000000000000000dEaD on Hedera)",
         "requestedBy": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
         "tx": "0xcf4453ba82fdc397d29e7c442e868f9a3af4efd8884971f049912b14f0b6396d",
         "releaseTime": 1796655948,
