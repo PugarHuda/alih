@@ -211,6 +211,21 @@ app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '4mb' }), asyn
     res.status(502).json({ error: 'could not save the take' });
   }
 });
+// Free: what an agent's ENSv2 name says about where it is paid (ENSIP-31) and which accounts it admits it runs
+// (ENSIP-28, consent checked on chain when written), read through UniversalResolverV2. /verify uses it to audit
+// any ENS-named agent in the browser with its disclosures applied. Cached five minutes per name.
+const ensSeen = new Map<string, { at: number; out: Promise<any> }>();
+app.get('/ens/:name', async (req, res) => {
+  const name = String(req.params.name).toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name) || name.length > 100) return res.status(400).json({ error: 'give an ENS name like kopi.alih.eth' });
+  let e = ensSeen.get(name);
+  if (!e || Date.now() - e.at > 300_000) {
+    e = { at: Date.now(), out: (async () => ({ name, hederaAccount: await payTo(name), disclosed: await disclosed(name), read: 'UniversalResolverV2 on Sepolia' }))() };
+    e.out.catch(() => ensSeen.delete(name));
+    ensSeen.set(name, e);
+  }
+  try { res.json(await e.out); } catch (err: any) { res.status(404).json({ error: String(err?.message ?? err).slice(0, 200) }); }
+});
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
 app.get('/books', async (_req, res) => res.json(await books()));

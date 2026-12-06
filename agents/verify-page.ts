@@ -43,9 +43,9 @@ code,.hash{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-w
 <form id="f">
 <fieldset><legend>A signed verdict</legend>
 ${PRESETS.map((p, i) => `<label><input type="radio" name="preset" value="${p.id}"${i ? '' : ' checked'}> ${p.label}</label>`).join('')}
-<label><input type="radio" name="preset" value="custom"> Any Hedera account, alih-2:
- <input type="text" id="acct" placeholder="0.0.12345" pattern="0\\.0\\.\\d+" aria-label="Hedera account"> over the last <input type="number" id="days" value="7" min="1" max="7" aria-label="days"> days</label>
-<p style="margin:4px 0 0;font-size:14px;color:var(--slate)">For any account, a payer counts as arm's-length unless the chain links it to the business (created by it, funded by it, round-tripped). Your own agents on separate accounts are not linked, so they count until the business discloses them on its ENS name (ENSIP-28).</p>
+<label><input type="radio" name="preset" value="custom"> Any Hedera account or ENS-named agent, alih-2:
+ <input type="text" id="acct" placeholder="0.0.12345 or kopi.alih.eth" aria-label="Hedera account or ENS name"> over the last <input type="number" id="days" value="7" min="1" max="7" aria-label="days"> days</label>
+<p style="margin:4px 0 0;font-size:14px;color:var(--slate)">For any account, a payer counts as arm's-length unless the chain links it to the business (created by it, funded by it, round-tripped). Your own agents on separate accounts are not linked, so they count until the business discloses them on its ENS name (ENSIP-28). Give an ENS name and its disclosed accounts are applied: this site reads the name through ENS UniversalResolverV2, and the audit runs in your browser.</p>
 </fieldset>
 <button id="go">Run the verifier in my browser</button>
 </form>
@@ -64,10 +64,17 @@ $('f').addEventListener('submit', async (ev) => {
   const choice = new FormData($('f')).get('preset');
   let p = PRESETS.find((x) => x.id === choice);
   if (choice === 'custom') {
-    const a = $('acct').value.trim();
-    if (!/^0\\.0\\.\\d+$/.test(a)) { $('log').textContent = 'Enter a Hedera account like 0.0.12345.'; $('acct').focus(); return; }
+    const a = $('acct').value.trim().toLowerCase();
+    let business = a, disclosed = [];
+    if (/^[a-z0-9-]+(\\.[a-z0-9-]+)*\\.eth$/.test(a)) {
+      // The name's ENSIP-31 payee and ENSIP-28 accounts; the audit itself still runs here, against the mirror node.
+      $('log').textContent = 'Reading ' + a + ' from ENS…';
+      const r = await fetch('/ens/' + encodeURIComponent(a)).then((x) => x.json()).catch(() => ({ error: 'could not reach ENS' }));
+      if (r.error) { $('log').textContent = r.error; $('acct').focus(); return; }
+      business = r.hederaAccount; disclosed = r.disclosed;
+    } else if (!/^0\\.0\\.\\d+$/.test(a)) { $('log').textContent = 'Enter a Hedera account like 0.0.12345 or an ENS name like kopi.alih.eth.'; $('acct').focus(); return; }
     const to = Math.floor(Date.now() / 1000), days = Math.min(7, Math.max(1, Number($('days').value) || 7));
-    p = { label: a, opts: { business: a, disclosed: [], from: String(to - days * 86400), to: String(to), method: 'alih-2' } };
+    p = { label: a, opts: { business, disclosed, from: String(to - days * 86400), to: String(to), method: 'alih-2' } };
   }
   $('go').disabled = true; $('out').innerHTML = '';
   let reads = 0; const base = mirror();
