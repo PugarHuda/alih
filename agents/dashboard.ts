@@ -143,8 +143,9 @@ ${own ? `<h2>Our own books, held to the same rule</h2>
 <div class="scroll"><table><thead><tr><th></th><th>From or to outside agents</th><th>Between our own accounts</th></tr></thead><tbody>
 <tr><th scope="row">Revenue</th><td class="num">${hbar(own.revenue.outside)} HBAR</td><td class="num">${hbar(own.revenue.builder)} HBAR</td></tr>
 <tr><th scope="row">Costs</th><td class="num">${hbar(own.cost.outside)} HBAR${own.cost.outsidePayees.length ? ` <small>to ${own.cost.outsidePayees.map((x) => a(hashAcct(x), x)).join(', ')}</small>` : ''}</td><td class="num">${hbar(own.cost.builder)} HBAR</td></tr>
+<tr><th scope="row">Net</th><td class="num">${hbar(own.revenue.outside - own.cost.outside)} HBAR</td><td class="num">not profit: our own money moving</td></tr>
 </tbody></table></div>
-<p class="caption">${own.revenue.outside ? `Outside revenue comes from ${own.revenue.outsidePayers.length} account(s).` : 'No outside agent has paid alih yet. All of our revenue so far is our own demo traffic, and it is booked as such.'}</p>` : ''}
+<p class="caption">${own.revenue.outside ? `Outside revenue comes from ${own.revenue.outsidePayers.map((x) => a(hashAcct(x), x)).join(', ')}, not one of ours.${own.cost.outside > own.revenue.outside ? " We still spend more on other teams' agents than they pay us." : ''}` : 'No outside agent has paid alih yet. All of our revenue so far is our own demo traffic, and it is booked as such.'}</p>` : ''}
 
 <h2>The wider market, with no names</h2>
 <p>We ran the same verifier (alih-2) over every seller listed in the Blocky402 testnet bazaar, ours excluded, for x402 sales settled in HBAR from ${esc(when(M.from))} to ${esc(when(M.to))}. We publish totals only: no team is labelled without its consent.</p>

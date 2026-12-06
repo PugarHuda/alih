@@ -3,6 +3,8 @@
 Target 3:30–3:50. Your own voice (no TTS), not sped up, at least 720p, screen-recorded (not a phone).
 Record the screens silently first, then the narration, then cut.
 
+**How it is assembled (Remotion, `video/`):** record each numbered paragraph of the narration below as its own file, `docs/video/narration/01.m4a` … `10.m4a` (mp3 or wav also work). Then `cd video && node prep.ts && npm run render`. `prep.ts` fits each scene's screen recording to the length of its voice track (trimmed, or the last frame held; never sped up) and times captions from the script; the render lands in `docs/video/alih-demo.mp4`. Without a track, the length is estimated, so `npx remotion studio src/index.ts` previews the cut before recording.
+
 **Silent clips already recorded** (1920×934, from Chrome, in `docs/video/`, not in git): `01-02-hero`, `04-businesses`, `05a-hcs-decisions`, `05b-vault-schedule`, `06-08-timeline`, `07a-refused`, `07b-before-release`, `09a-earnout`, `09b-bazaar` (the bazaar's own listing, filtered to alih), `verify-in-browser` (shot 3). Only 7c (live approve) and the narration are left.
 
 **Record scene 7c live on Sun 6 Dec after 20:16 WIB (13:16 UTC):** approving ramai's request #4 in Rabby from the owner console. This is the only scene that cannot be recorded earlier.
