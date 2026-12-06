@@ -118,7 +118,9 @@ export async function unsignedExecution(pub: PublicClient, chain: Chain, account
  * 65-byte signature. Anything else (a removal or payTo change belongs on the time-locked path) is refused
  * here, before the chain would refuse it at a cost. Returns the reason, or null when it may be broadcast.
  */
-export function reviewExec(p: { target: string; value: bigint; operationType: string; executionSelector: string; executionParams: string }, registry: string, now = Math.floor(Date.now() / 1000)): string | null {
+export function reviewExec(p: { target: string; value: bigint; operationType: string; executionSelector: string; executionParams: string }, registry: string, now = Math.floor(Date.now() / 1000), treasury?: { address: string; cap: number; payees: string[] }): string | null {
+  const t = treasury ?? (SEPOLIA_DEPLOY as any).treasury;
+  if (t && p.target.toLowerCase() === t.address.toLowerCase()) return reviewPay(p, t);
   if (p.target.toLowerCase() !== registry.toLowerCase()) return 'target is not the AlihRegistry';
   if (p.value !== 0n) return 'carries value';
   if (p.executionSelector.toLowerCase() !== sel('add').toLowerCase()) return 'only addDisclosure may skip the time lock';
@@ -153,3 +155,40 @@ export const recoveryBatch = (newRecovery: Hex): Batch => ({
   handler: SECURITY_FUNCTION_SELECTORS.UPDATE_RECOVERY_META_SELECTOR as Hex, op: OPERATION_TYPES.RECOVERY_UPDATE as Hex,
   exec: SECURITY_FUNCTION_SELECTORS.UPDATE_RECOVERY_SELECTOR as Hex, params: encodeAbiParameters([{ type: 'address' }], [newRecovery]), gas: 3_000_000n,
 });
+
+// B4: a treasury (AlihTreasury) the account pays from. The agent signs `pay`, the broadcaster reviews and submits;
+// the treasury itself enforces the cap and the payee allowlist, so a review the broadcaster skipped changes nothing.
+export const PAY = { sig: 'pay(address,uint256,string)', op: 'ALIH_TREASURY_PAY' } as const;
+const paySel = () => toFunctionSelector(PAY.sig) as Hex, payOp = () => keccak256(toHex(PAY.op));
+
+export function treasuryGuardBatch(pub: PublicClient, treasury: Hex): Batch {
+  const actions = [
+    { actionType: GuardConfigActionType.REGISTER_FUNCTION, data: encodeRegisterFunction(pub, DEFS.guard, PAY.sig, PAY.op, [A.SIGN_META_REQUEST_AND_APPROVE, A.EXECUTE_META_REQUEST_AND_APPROVE]) },
+    { actionType: GuardConfigActionType.ADD_TARGET_TO_WHITELIST, data: encodeAddTargetToWhitelist(pub, DEFS.guard, paySel(), treasury) },
+  ];
+  return { handler: GC.GUARD_CONFIG_BATCH_META_SELECTOR, op: GC_OP.CONTROLLER_CONFIG_BATCH, exec: GC.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR, params: guardConfigBatchExecutionParams(pub, DEFS.guard, actions), gas: 20_000_000n };
+}
+
+export function treasuryRoleBatch(pub: PublicClient): Batch {
+  const grant = (role: Hex, actions: number[]) => ({ actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
+    data: encodeAddFunctionToRole(pub, DEFS.rbac, role, { functionSelector: paySel(), grantedActionsBitmap: actions.reduce((b, a) => b | (1 << a), 0), handlerForSelectors: [paySel()] }) });
+  const actions = [grant(OPERATOR_ROLE, [A.SIGN_META_REQUEST_AND_APPROVE]), grant(EngineBlox.BROADCASTER_ROLE, [A.EXECUTE_META_REQUEST_AND_APPROVE])];
+  return { handler: RB.ROLE_CONFIG_BATCH_META_SELECTOR, op: RB_OP.ROLE_CONFIG_BATCH, exec: RB.ROLE_CONFIG_BATCH_EXECUTE_SELECTOR, params: roleConfigBatchExecutionParams(pub, DEFS.rbac, actions as any), gas: 20_000_000n };
+}
+
+export function payBatch(treasury: Hex, to: Hex, amount: bigint, memo: string): Batch & { target: Hex } {
+  return { handler: GC.REQUEST_AND_APPROVE_EXECUTION_SELECTOR, op: payOp(), exec: paySel(), gas: 3_000_000n, target: treasury,
+    params: encodeAbiParameters(parseAbiParameters('address, uint256, string'), [to, amount, memo]) };
+}
+
+/** The broadcaster's rule for `pay`: right op type, no value, an allowlisted payee, within the cap. */
+export function reviewPay(p: { value: bigint; operationType: string; executionSelector: string; executionParams: string }, t: { cap: number; payees: string[] }): string | null {
+  if (p.value !== 0n) return 'carries value';
+  if (p.executionSelector.toLowerCase() !== paySel().toLowerCase() || p.operationType.toLowerCase() !== payOp().toLowerCase()) return 'only pay may run on the treasury';
+  try {
+    const [to, amount] = decodeAbiParameters(parseAbiParameters('address, uint256, string'), p.executionParams as Hex);
+    if (!t.payees.some((x) => x.toLowerCase() === to.toLowerCase())) return 'payee is not on the allowlist';
+    if (amount > BigInt(t.cap)) return `amount is over the cap of ${t.cap / 1e6} USDC`;
+  } catch { return 'parameters do not decode as pay'; }
+  return null;
+}

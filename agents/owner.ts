@@ -10,7 +10,7 @@ import { createPublicClient, createWalletClient, http, parseAbi, verifyTypedData
 import { sepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ABIS } from '@bloxchain/sdk';
-import { mintTx, guardBatch, roleBatch, recoveryBatch, unsignedMeta, broadcast, estimate } from './shared/blox.ts';
+import { mintTx, guardBatch, roleBatch, recoveryBatch, treasuryGuardBatch, treasuryRoleBatch, unsignedMeta, broadcast, estimate } from './shared/blox.ts';
 import { ENS, SEPOLIA_RPC } from './shared/ens.ts';
 import { agent, type Role } from './shared/hedera.ts';
 
@@ -25,7 +25,7 @@ const pub = createPublicClient({ chain: sepolia, transport: http(SEPOLIA_RPC) })
 const wallet = createWalletClient({ account: ops, chain: sepolia, transport: http(SEPOLIA_RPC) });
 
 const ACCOUNTS: Record<string, { index: number; role: Role }> = { kopi: { index: 0, role: 'KOPI' }, ramai: { index: 1, role: 'RAMAI' }, beli: { index: 2, role: 'BELI' }, audit: { index: 3, role: 'AUDIT' } };
-const STEPS = ['mint', 'guard', 'role', 'recovery'] as const;
+const STEPS = ['mint', 'guard', 'role', 'recovery', 'treasury'] as const;
 const accountOf = (biz: string) => load().bloxchain[biz] as Hex;
 const stateOf = (biz: string) => (load().bloxchain.setup ??= {})[biz] ?? {};
 const mark = (biz: string, step: string, v: any) => { const d = load(); ((d.bloxchain.setup ??= {})[biz] ??= {})[step] = v; save(d); };
@@ -54,6 +54,18 @@ app.post('/api/prepare', async (req, res) => {
     }
     if (!stateOf(biz).mint) return res.status(409).json({ error: 'mint first' });
     if (step === 'role' && !stateOf(biz).guard) return res.status(409).json({ error: 'guard batch first' });
+    if (step === 'treasury') {
+      // B4: two owner signatures, guard (register pay, whitelist the treasury) then role (agent signs, broadcaster submits).
+      const t = load().treasury;
+      if (biz !== 'beli' || !t) return res.status(400).json({ error: "the treasury belongs to beli's account" });
+      const sub = stateOf(biz).treasuryGuard ? 'treasuryRole' : 'treasuryGuard';
+      const { meta, typedData } = await unsignedMeta(pub, sepolia, account, H, sub === 'treasuryGuard' ? treasuryGuardBatch(pub, t.address) : treasuryRoleBatch(pub));
+      const token = randomUUID();
+      pending.set(token, { biz, step: sub, meta, typedData });
+      return res.json({ kind: 'sign', token, typedData: json(typedData), summary: sub === 'treasuryGuard'
+        ? `1 of 2: register pay() and whitelist the treasury ${t.address} on beli's account`
+        : `2 of 2: beli's agent may sign pay(); the broadcaster submits. The treasury caps each payment at ${t.cap / 1e6} USDC, to ${t.payees.length} allowlisted payee` });
+    }
     if (step === 'recovery') {
       // A recovery wallet separate from the owner's (its key lives in .env.recovery, meant to be moved offline).
       const rec = process.env.RECOVERY_ADDRESS as Hex;
@@ -90,9 +102,11 @@ app.post('/api/submit', async (req, res) => {
     // Refuse anything not signed by the owner before spending ops gas on it.
     if (!(await verifyTypedData({ ...p.typedData, address: H, signature }))) return res.status(400).json({ error: 'signature is not the owner\'s' });
     pending.delete(token);
-    const r = await broadcast(pub, wallet, sepolia, accountOf(p.biz), p.step as any, p.meta, signature);
+    const kind = ({ treasuryGuard: 'guard', treasuryRole: 'role' } as any)[p.step] ?? p.step;
+    const r = await broadcast(pub, wallet, sepolia, accountOf(p.biz), kind, p.meta, signature);
     if (r.status !== 'success' || !r.inner.every((o: any) => o.statusName === 'COMPLETED')) return res.status(500).json({ error: `batch failed: ${r.hash}`, inner: json(r.inner) });
     mark(p.biz, p.step, r.hash);
+    if (p.step === 'treasuryRole') mark(p.biz, 'treasury', r.hash);
     res.json({ ok: true, hash: r.hash });
   } catch (e: any) { res.status(500).json({ error: e.shortMessage ?? e.message }); }
 });

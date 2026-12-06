@@ -28,3 +28,12 @@ test('the AI reviewer can only veto, and silence or nonsense leaves the rules in
   assert.equal(await aiReview({}, async () => '{"veto": "maybe"}'), null);
   assert.equal(await aiReview({}, async () => { throw new Error('rate limited'); }), null);
 });
+
+test('broadcaster pays only an allowlisted payee within the treasury cap', async () => {
+  const { payBatch, reviewExec } = await import('./shared/blox.ts');
+  const t = { address: '0x00000000000000000000000000000000000000aa', cap: 2_000_000, payees: ['0x00000000000000000000000000000000000000bb'] };
+  const p = (to: string, amt: bigint) => { const b = payBatch(t.address as any, to as any, amt, 'audit'); return { target: b.target, value: 0n, operationType: b.op, executionSelector: b.exec, executionParams: b.params }; };
+  assert.equal(reviewExec(p(t.payees[0], 2_000_000n), '0x0000000000000000000000000000000000000001', undefined, t), null);
+  assert.match(reviewExec(p(t.payees[0], 2_000_001n), '0x0000000000000000000000000000000000000001', undefined, t)!, /over the cap/);
+  assert.match(reviewExec(p('0x00000000000000000000000000000000000000cc', 1n), '0x0000000000000000000000000000000000000001', undefined, t)!, /allowlist/);
+});

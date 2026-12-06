@@ -55,7 +55,10 @@
         "mint": "0x690a9f128623b0d20b1fb16ddc50c1cb86b14511c3f6feb2e33ec75aadcfd0be",
         "guard": "0x986a847b5ecd91f5fed493b8a573a1d51fe84985d60d06f16cfedd154d057a6d",
         "role": "0xbc202af5cd4d5203f2da62ee10b82ec2baa4eed60d7901d0fcaf11c580b23bd8",
-        "recovery": "0xcbd061635161550a83c7fb94f06ada9b50dcd6fe0847cfa32b6e4c495098b643"
+        "recovery": "0xcbd061635161550a83c7fb94f06ada9b50dcd6fe0847cfa32b6e4c495098b643",
+        "treasuryGuard": "0xd3f5f5c44e7eea13c077a8aa6b4b3f4e9b888710f3d7ab258a1f53d781034d0d",
+        "treasuryRole": "0x8d6ba6636077a5328ae849458a721b23a9e2c6617e52b3c630e345ceea997a73",
+        "treasury": "0x8d6ba6636077a5328ae849458a721b23a9e2c6617e52b3c630e345ceea997a73"
       },
       "audit": {
         "mint": "0x01a7a77894e8df0b4dd1c248fa66368412e12593d4d1358c1b49479ad8648dae",
@@ -372,5 +375,24 @@
     "registerTx": "0x0a2df94ec3afe5964da202cecbb48c612263224dff7c8b6a1400456a698a533d",
     "resolver": "0x6bb14186cfa519e28b2e0d3d3f6b560a8572154c",
     "by": "the human owner (Rabby)"
+  },
+  "treasury": {
+    "address": "0xa27b5868435f3046b78bca0bf420646d08456e52",
+    "tx": "0x79e308f14453515019ae2dccbd5b60f036128350786b4abdef08684b571727da",
+    "account": "0x6297709bD532D48b44038685edF37b837b5B4722",
+    "cap": 2000000,
+    "payees": [
+      "0x0174fd7dc6b7ad2415690f80f605cc8f907f62ee"
+    ],
+    "token": "0x240b0316df57887dbbe58b586508b19e633a14aa",
+    "fundTx": "0x9169abe8c7a5c7030a40ec4b54d29ee99caf2bbf24df92a3527199362dc2b3a7",
+    "payments": [
+      {
+        "amount": 1,
+        "to": "0x0174fd7dc6b7ad2415690f80f605cc8f907f62ee",
+        "tx": "0x078a130d1bd603d7dda66bd79f9fc7ceeb26d39fc05109891126b0f6503fa1c9",
+        "status": "COMPLETED"
+      }
+    ]
   }
 }
