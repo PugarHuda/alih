@@ -53,6 +53,7 @@ ${PRESETS.map((p, i) => `<label><input type="radio" name="preset" value="${p.id}
 <div id="out"></div>
 
 <script type="module">
+for (const id of ['acct', 'days']) for (const ev of ['focus', 'input']) document.getElementById(id).addEventListener(ev, () => { document.querySelector('input[name=preset][value=custom]').checked = true; });
 import { audit, mirror, hashOf } from '/verify/pnl.js';
 const PRESETS = ${JSON.stringify(PRESETS)};
 const $ = (id) => document.getElementById(id);
