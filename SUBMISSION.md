@@ -28,4 +28,4 @@ In the demo, `ramai.alih.eth` claimed 3 HBAR from 30 payments; 0.3 HBAR was real
 
 ## Bloxchain feedback
 
-Notes in `FEEDBACK-bloxchain.md`.
+Notes in `FEEDBACK-bloxchain.md`. The Bloxchain Builder Feedback form was completed on 6 Dec 2026.

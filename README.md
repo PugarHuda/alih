@@ -88,7 +88,7 @@ Contracts: AlihCourt [`0x4FF4…AB66`](https://hashscan.io/testnet/contract/0x4F
 | Rejected | The agent approves its own removal: `NoPermission` ([tx](https://sepolia.etherscan.io/tx/0xe2e44615bc229e365977b1d90af012a4ebccb1d32beb3bdda58c05a71853c1a6)). The agent calls AlihRegistry directly: `NotController` ([tx](https://sepolia.etherscan.io/tx/0x9502bc54fbe9dbf0c039f9331268b8206684fe6add45b888cb626228a7cff220)). The human owner approves a day early, from Rabby: `BeforeReleaseTime` ([tx](https://sepolia.etherscan.io/tx/0xdb314f6a1b816e7b626bbf506387d61d2f6e968912a5484d3b85d63b97fe3ade)) |
 | Broadcaster reviews first | The ops broadcaster decodes every meta-tx an agent hands it and refuses anything but `addDisclosure` on AlihRegistry with a consent that expires within a year (`reviewExec` in `agents/shared/blox.ts`, tested in `agents/blox-review.test.ts`). A removal or payTo change offered on the direct path is refused off chain, for free, before the guard would refuse it on chain |
 | Why it matters here | Removing a disclosure *raises* audited revenue, so the agent alone must never do it. Adding one only lowers it, so the agent may. The owner deliberately has no `SIGN_META_APPROVE`: that path skips the release time |
-| Feedback | [`FEEDBACK-bloxchain.md`](FEEDBACK-bloxchain.md) |
+| Feedback | [`FEEDBACK-bloxchain.md`](FEEDBACK-bloxchain.md); the Bloxchain Builder Feedback form was completed on 6 Dec 2026 |
 
 ## Run it
 
