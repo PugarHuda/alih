@@ -24,7 +24,7 @@ const SEG: [string, number, number][][] = [
   [['01-02-hero', 14, 32.4]],
   [['verify-in-browser', 0.5, 26.4]],
   [['04-businesses', 1, 22.1]],
-  [['05a-hcs-decisions', 2, 23.3], ['05b-vault-schedule', 2, 19]],
+  [['05a-hcs-decisions', 3, 13.5], ['05b-vault-schedule', 2, 13]],
   [['06-08-timeline', 0, 22]],
   [['07a-refused', 1, 15], ['07b-before-release', 1, 12.1], ...(existsSync(new URL('7c-approve.mp4', CLIPS)) ? [['7c-approve', 0, 9999] as [string, number, number]] : [])],
   [['06-08-timeline', 22, 39.4]],
