@@ -30,7 +30,7 @@ button.rec{background:var(--bad)}button:focus-visible,a:focus-visible{outline:3p
 </style>
 <main>
 <h1>Record the narration</h1>
-<p>One paragraph per take. Press record, read it in your own voice at a calm pace, press stop. Listen back, redo it if you want, then download every take and put the files in <code>docs/video/narration/</code>. Your voice stays in this browser: nothing is uploaded.</p>
+<p>One paragraph per take. Press record, read it in your own voice at a calm pace, press stop. Listen back, redo it if you want, then press <b>Send to Claude</b>: on the local page (<code>localhost:4021/record</code>) each take is saved straight into <code>docs/video/narration/</code>. On the public page there is nowhere to send it, so download each take instead. Nothing goes to any server but your own machine.</p>
 <p class="meta">After you press record, a 3-second countdown runs, then recording starts. The highlighted word shows the pace to read at; it pauses a little at each full stop. Set the pace at the bottom. Tip: a quiet room and a headset mic.</p>
 ${PARAGRAPHS.map((t, i) => {
   const n = String(i + 1).padStart(2, '0'), target = Math.round(t.split(/\s+/).length / 2.5);
@@ -42,7 +42,7 @@ ${PARAGRAPHS.map((t, i) => {
 }).join('\n')}
 </main>
 <div id="count" aria-live="assertive"></div>
-<div id="bar"><label>Pace <select id="pace"><option value="135">slower (135 wpm)</option><option value="150" selected>normal (150 wpm)</option><option value="165">faster (165 wpm)</option></select></label><span id="sum">0 of ${PARAGRAPHS.length} recorded</span><span id="len"></span><button id="all">Download all</button></div>
+<div id="bar"><label>Pace <select id="pace"><option value="135">slower (135 wpm)</option><option value="150" selected>normal (150 wpm)</option><option value="165">faster (165 wpm)</option></select></label><span id="sum">0 of ${PARAGRAPHS.length} recorded</span><span id="len"></span><button id="send">Send to Claude</button><span id="sent"></span></div>
 <script>
 let stream, rec, chunks = [], current = null, started = 0, tick, busy = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,7 +81,8 @@ async function start(sec) {
     const seconds = (Date.now() - started) / 1000, blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
     const url = URL.createObjectURL(blob), n = sec.dataset.n;
     takes[n] && URL.revokeObjectURL(takes[n].url);
-    takes[n] = { url, seconds };
+    takes[n] = { url, seconds, blob };
+    send(n).then(sentStatus);
     const audio = sec.querySelector('audio'), dl = sec.querySelector('.dl');
     audio.src = url; audio.hidden = false; dl.href = url; dl.hidden = false;
     sec.querySelector('.time').textContent = fmt(seconds);
@@ -109,7 +110,14 @@ document.querySelectorAll('.take .go').forEach((b) => b.onclick = async () => {
   if (current) stop();
   try { await start(sec); } catch (e) { sec.querySelector('.time').textContent = 'microphone blocked: allow it in the address bar and try again'; }
 });
-document.getElementById('all').onclick = async () => {
-  for (const sec of document.querySelectorAll('.take.done')) { sec.querySelector('.dl').click(); await new Promise((r) => setTimeout(r, 400)); }
-};
+// Send takes to the local server, which saves them for video/prep.ts. Each take is also sent as soon as it stops.
+let local = false;
+fetch('/record/local').then((r) => { local = r.status === 204; if (!local) { const b = document.getElementById('send'); b.disabled = true; b.title = 'open localhost:4021/record to send takes'; document.getElementById('sent').textContent = 'public page: download each take'; } });
+async function send(n) {
+  const t = takes[n]; if (!local || !t) return false;
+  const r = await fetch('/record/take/' + n, { method: 'POST', headers: { 'content-type': t.blob.type || 'audio/webm' }, body: t.blob });
+  t.sent = r.ok; return r.ok;
+}
+function sentStatus() { const s = Object.keys(takes).filter((n) => takes[n].sent); document.getElementById('sent').textContent = local ? s.length + ' sent' : 'public page: download each take'; }
+document.getElementById('send').onclick = async () => { for (const n of Object.keys(takes)) await send(n); sentStatus(); };
 </script>`;

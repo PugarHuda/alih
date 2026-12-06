@@ -4,7 +4,7 @@
 //   node agents/service.ts            (port 4021)
 import express from 'express';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { privateKeyToAccount } from 'viem/accounts';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import { ExactHederaScheme } from '@x402/hedera/exact/server';
@@ -173,6 +173,20 @@ app.get('/.well-known/agent.json', (_req, res) => res.json({
 app.get('/verify', (_req, res) => res.type('html').send(verifyPage()));
 // Teleprompter for the demo narration: records in the browser, uploads nothing.
 app.get('/record', (_req, res) => res.type('html').send(recordPage()));
+// Local only: a take sent from /record lands in docs/video/narration/ for video/prep.ts. Not on Vercel (no disk),
+// and only from this machine.
+const LOCAL_TAKES = !process.env.VERCEL;
+const fromHere = (req: express.Request) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
+app.get('/record/local', (req, res) => res.status(LOCAL_TAKES && fromHere(req) ? 204 : 404).end());
+app.post('/record/take/:n', express.raw({ type: 'audio/*', limit: '25mb' }), (req, res) => {
+  const n = req.params.n;
+  if (!LOCAL_TAKES || !fromHere(req)) return res.status(404).end();
+  if (!/^(0[1-9]|10)$/.test(n) || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'take 01-10, audio body' });
+  const dir = new URL('../docs/video/narration/', import.meta.url);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(new URL(`${n}.webm`, dir), req.body);
+  res.json({ saved: `docs/video/narration/${n}.webm`, bytes: req.body.length });
+});
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
 app.get('/books', async (_req, res) => res.json(await books()));
