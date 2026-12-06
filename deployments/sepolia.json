@@ -81,7 +81,7 @@
         "name": "kopi",
         "kind": "setPayTo",
         "txId": 3,
-        "what": "setPayTo(kopi.alih.eth \u2192 0x000000000000000000000000000000000000dEaD on Hedera)",
+        "what": "setPayTo(kopi.alih.eth → 0x000000000000000000000000000000000000dEaD on Hedera)",
         "requestedBy": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
         "tx": "0xcf4453ba82fdc397d29e7c442e868f9a3af4efd8884971f049912b14f0b6396d",
         "releaseTime": 1796655948,
@@ -351,5 +351,15 @@
     },
     "schemaTx": "0x50dbe71a41b79159f5760d027e8bdb11acd43c16695a3203b7c6d60680b8cfe9",
     "schemaUid": "0x4e5c5cabba30d1a593cdf3870984d69762abd303e40f5b9b2c16212561704a58"
+  },
+  "primaryNames": {
+    "audit.alih.eth": {
+      "address": "0x0174fD7dC6B7aD2415690f80f605cc8f907f62EE",
+      "tx": "0xe93b41efb625492d8ece591aae5f81083da2f6ee94ad6721f8787a157de3955d"
+    },
+    "beli.alih.eth": {
+      "address": "0xBF092c5B96aef4B943BE10ee9b9207BBEE194072",
+      "tx": "0xba176897bcaaa9bd92d5010df9f44b7079be846c5078adbbd7af273c1024ae0e"
+    }
   }
 }
