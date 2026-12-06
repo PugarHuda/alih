@@ -99,6 +99,19 @@ app.post('/api/decide', async (req, res) => {
   } catch (e: any) { res.status(500).json({ error: e.shortMessage ?? e.message }); }
 });
 
+// ENS: live.alih.eth in the alih.eth subregistry, resolved by AlihLiveResolver (CCIP-read). Only the owner holds
+// the subregistry's root roles, so the owner's wallet registers it.
+app.post('/api/live', async (_req, res) => {
+  try {
+    const d = load();
+    if (!d.liveResolver) return res.status(400).json({ error: 'deploy AlihLiveResolver first' });
+    const data = encodeFunctionData({ abi: parseAbi(['function register(string label, address owner, address registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256)']),
+      functionName: 'register', args: ['live', H, '0x0000000000000000000000000000000000000000', d.liveResolver, 1n << 24n, BigInt(Math.floor(Date.now() / 1000) + 300 * 86400)] });
+    const gas = await estimate({ account: H, to: d.userRegistry, data });
+    res.json({ kind: 'tx', tx: { from: H, to: d.userRegistry, data, gas: '0x' + gas.toString(16) } });
+  } catch (e: any) { res.status(500).json({ error: e.shortMessage ?? e.message }); }
+});
+
 app.listen(4023, '127.0.0.1', () => console.log('owner console on http://127.0.0.1:4023'));
 
 const PAGE = `<!doctype html><meta charset=utf-8><title>alih · owner console</title>
@@ -107,6 +120,7 @@ const PAGE = `<!doctype html><meta charset=utf-8><title>alih · owner console</t
 <p>Owner <code id=owner></code> on Sepolia. Each button asks your wallet for one transaction or one signature. Nothing here can act for you without it.</p>
 <button id=connect>Connect wallet</button> <span id=who></span>
 <table><thead><tr><th>account</th><th>mint</th><th>guard batch</th><th>role batch</th></tr></thead><tbody id=rows></tbody></table>
+<h2>ENS</h2><p>live.alih.eth: answered live from Hedera by AlihLiveResolver (CCIP-read). <button id=live>register live.alih.eth</button></p>
 <h2>Time-locked requests</h2><div id=reqs>none yet</div>
 <div id=log></div>
 <script>
@@ -126,6 +140,7 @@ document.addEventListener('click',async(e)=>{const t=e.target;try{
   if(p.kind==='tx'){const hash=await sendTx(p.tx);log(biz+' mint sent '+hash+', waiting');await api('/api/submit',{biz,step,hash});log(biz+' minted')}
   else{if(!me)await connect();log(biz+' '+step+': '+p.summary);const signature=await ethereum.request({method:'eth_signTypedData_v4',params:[me,JSON.stringify(p.typedData)]});log(biz+' '+step+': signed, ops broadcasting');const r=await api('/api/submit',{biz,step,token:p.token,signature});log(biz+' '+step+' done '+r.hash)}
   await refresh()}
+ if(t.id==='live'){const p=await api('/api/live',{});const h=await sendTx(p.tx);log('register live.alih.eth sent '+h);return}
  if(t.dataset.decide){const p=await api('/api/decide',{biz:t.dataset.biz,txId:t.dataset.tx,action:t.dataset.decide});const h=await sendTx(p.tx);log(t.dataset.decide+' #'+t.dataset.tx+' sent '+h)}
 }catch(err){log('error: '+err.message);t.disabled=false}});
 refresh();

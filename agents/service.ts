@@ -22,7 +22,7 @@ import { payTo, disclosed, textOf, erc7930, sep } from './shared/ens.ts';
 import SEPOLIA from '../deployments/sepolia.json' with { type: 'json' };
 import { IDENTITY } from './shared/erc8004.ts';
 import { read } from './shared/alih.ts';
-import { parseAbi } from 'viem';
+import { parseAbi, decodeFunctionData, encodeAbiParameters, keccak256, encodePacked, hexToBytes, type Hex } from 'viem';
 import HEDERA from '../deployments/hedera-testnet.json' with { type: 'json' };
 import { audit, mirror, hashOf } from '../verifier/pnl.ts';
 import { SOURCE as VERIFIER_JS } from '../verifier/pnl.browser.ts';
@@ -373,6 +373,55 @@ app.get('/.well-known/agent-card.json', (_req, res) => res.json({
   securitySchemes: { x402: { type: 'http', scheme: 'x402', description: `x402 exact, hedera:testnet, ${Number(AUDIT_PRICE_TINYBAR) / 1e8} HBAR per call, payee = payment-preference of audit.alih.eth` } },
   skills: [{ id: 'audit', name: 'Audited revenue', description: 'Claimed vs audited HBAR revenue of a Hedera account or ENS-named agent over 1-7 days, the related payers found, and a verdict hash signed by the attestation key.', tags: ['audit', 'revenue', 'hedera', 'ens', 'x402'], examples: ['audit kopi.alih.eth', 'audit 0.0.10388560 over 3 days'] }],
 }));
+
+// CCIP-read gateway (ERC-3668) for AlihLiveResolver: `<biz>.live.alih.eth` text records answered from the Hedera
+// mirror node at the moment they are asked, signed by the attestation key the resolver checks on chain.
+const liveAbi = parseAbi(['function resolve(bytes name, bytes data) view returns (bytes)']);
+const recAbi = parseAbi(['function text(bytes32 node, string key) view returns (string)', 'function addr(bytes32 node) view returns (address)']);
+const liveRuns = new Map<string, { at: number; out: Promise<any> }>();
+const liveAudit = (biz: string) => {
+  let t = liveRuns.get(biz);
+  if (!t || Date.now() - t.at > 600_000) {
+    const name = `${biz}.alih.eth`;
+    t = { at: Date.now(), out: (async () => runAudit(await payTo(name), await disclosed(name), 7))() };
+    t.out.catch(() => liveRuns.delete(biz));
+    liveRuns.set(biz, t);
+  }
+  return t.out;
+};
+/** DNS wire format to labels. */
+const labelsOf = (wire: Hex) => { const b = hexToBytes(wire), out: string[] = []; for (let i = 0; i < b.length && b[i]; i += b[i] + 1) out.push(new TextDecoder().decode(b.slice(i + 1, i + 1 + b[i]))); return out; };
+export async function liveAnswer(sender: Hex, callData: Hex) {
+  const live = (SEPOLIA as any).liveResolver as string | undefined;
+  if (!ATTEST || !live || sender.toLowerCase() !== live.toLowerCase()) return { status: 404, body: { message: 'unknown resolver' } };
+  const { args } = decodeFunctionData({ abi: liveAbi, data: callData });
+  const labels = labelsOf(args[0] as Hex);
+  const biz = labels.length === 4 && labels.slice(1).join('.') === 'live.alih.eth' ? labels[0] : '';
+  if (!(biz in (SEPOLIA as any).businesses)) return { status: 404, body: { message: 'not a name under live.alih.eth' } };
+  const inner = decodeFunctionData({ abi: recAbi, data: args[1] as Hex });
+  let result: Hex;
+  if (inner.functionName === 'text') {
+    const key = String(inner.args[1]), a = await liveAudit(biz);
+    const share = a.claimed ? ((a.audited / a.claimed) * 100).toFixed(1) : '0';
+    const value: Record<string, string> = {
+      'alih.audited': String(a.auditedHbar), 'alih.claimed': String(a.claimedHbar), 'alih.share': share, 'alih.verdict': a.verdictHash,
+      'alih.payee': a.business, 'alih.window': `${a.from}-${a.to}`,
+      description: `${biz}.alih.eth: ${a.auditedHbar} of ${a.claimedHbar} HBAR audited over the last 7 days, from the Hedera mirror node`,
+      url: 'https://alih-sooty.vercel.app/verify',
+    };
+    result = encodeAbiParameters([{ type: 'string' }], [value[key] ?? '']);
+  } else result = encodeAbiParameters([{ type: 'address' }], ['0x0000000000000000000000000000000000000000']);
+  const expires = BigInt(Math.floor(Date.now() / 1000) + 300);
+  const digest = keccak256(encodePacked(['bytes2', 'address', 'uint64', 'bytes32', 'bytes32'], ['0x1900', live as Hex, expires, keccak256(callData), keccak256(result)]));
+  const sig = await ATTEST.sign({ hash: digest });
+  return { status: 200, body: { data: encodeAbiParameters([{ type: 'bytes' }, { type: 'uint64' }, { type: 'bytes' }], [result, expires, sig]) } };
+}
+app.get('/ccip/:sender/:data', async (req, res) => {
+  const sender = String(req.params.sender), data = String(req.params.data).replace(/\.json$/, '');
+  if (!/^0x[0-9a-fA-F]{40}$/.test(sender) || !/^0x[0-9a-fA-F]{8,4000}$/.test(data)) return res.status(400).json({ message: 'bad request' });
+  try { const r = await liveAnswer(sender as Hex, data as Hex); res.status(r.status).set('Access-Control-Allow-Origin', '*').json(r.body); }
+  catch (e) { console.error('ccip', e); res.status(502).json({ message: 'could not answer' }); }
+});
 
 // Free, our own businesses only, one run per business per 10 minutes: the same audit the paid route sells.
 const tried = new Map<string, { at: number; out: Promise<any> }>();
