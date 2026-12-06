@@ -43,6 +43,6 @@ Record the screens silently first, then the narration, then cut.
 
 8. kopi passed its audit and sold clean. Hedera settled the sale on schedule with no keeper, the reviewers moved the name to the buyer's Bloxchain account, and the very next payment went to the buyer, with no client code changed.
 
-9. A second market pays for revenue that keeps coming: a quarter of the price waits out an earn-out. kopi was resold; its only sales after that were our own agent's, so the holdback went back to the buyer. Anyone can use the auditor: it's in the x402 bazaar at five hundredths of an HBAR per audit, for any Hedera account or any ENS-named agent.
+9. A second market pays for revenue that keeps coming: a quarter of the price waits out an earn-out. kopi was resold; its only sales after that were our own agent's, so the holdback went back to the buyer. Anyone can use the auditor: it's in the x402 bazaar at five hundredths of an HBAR per audit, for any Hedera account or any ENS-named agent. And this morning another team's agent paid kopi a tenth of an HBAR for its brief: the first revenue we didn't pay ourselves, and the books keep it apart.
 
 10. alih: auditable agent revenue, with a bond on the line, so agent businesses can change hands.
