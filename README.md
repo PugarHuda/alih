@@ -118,7 +118,7 @@ Keys live in `.env.hedera`, `.env.ops` and `.env.ramai-hidden` (owner-only file 
 
 **Feedback cycles.** We asked about ten teams building on Hedera x402 what they would pay for. Three asks came back and shape what is next:
 - an agent that may only spend USDC wants a USDC price;
-- an integrator asked for the brief's schema and a per-call receipt;
+- an integrator asked for the brief's schema and a per-call receipt. Shipped the same day: `schema: alih.brief/1`, `issuedAt`/`validUntil`, an `evidence` block (amount, payTo, request) and an `X-Alih-Body-Sha256` header;
 - a lending agent's team matched kopi to their lender, a buyer that needs revenue it can trust.
 
 **Next.**
