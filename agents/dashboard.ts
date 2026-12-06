@@ -6,6 +6,7 @@ import H from '../deployments/hedera-testnet.json' with { type: 'json' };
 import S from '../deployments/sepolia.json' with { type: 'json' };
 import V from '../deployments/verdicts.json' with { type: 'json' };
 import { books, BUILDER } from './shared/books.ts';
+import { history, type Op } from './shared/blox-history.ts';
 import M from '../deployments/bazaar-stats.json' with { type: 'json' };
 import P from '../deployments/provenue-ramai.json' with { type: 'json' };
 
@@ -53,7 +54,10 @@ export async function dashboard() {
   const sale = s.bridge?.find((x: any) => x.kind === 'transfer');
   const prune = s.bridge?.find((x: any) => x.kind === 'prune');
   const fb = Object.fromEntries((h.erc8004Feedback ?? []).map((f: any) => [f.biz, f]));
-  const [biz, own] = await Promise.all([Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live)), books().catch((e) => (console.error('books', e), null))]);
+  const [biz, own, ops] = await Promise.all([Promise.all(['kopi', 'ramai', 'audit', 'beli'].map(live)), books().catch((e) => (console.error('books', e), null)),
+    history({ kopi: s.bloxchain.kopi, ramai: s.bloxchain.ramai, beli: s.bloxchain.beli, audit: s.bloxchain.audit }, s.bloxchain.owner).catch((e) => (console.error('blox history', e), null as Op[] | null))]);
+  const who = (x: string) => x.toLowerCase() === String(s.bloxchain.owner).toLowerCase() ? 'the human owner'
+    : (Object.entries<any>(s.businesses).find(([, b]) => String(b.agent).toLowerCase() === x.toLowerCase())?.[0] ?? short(x)) + "'s agent";
   const req = (s.bloxchain.requests ?? [])[0];
   const hijack = (s.bloxchain.requests ?? []).find((r: any) => r.kind === 'setPayTo' && r.cancelTx);
   const max = ramai.claimed;
@@ -177,6 +181,12 @@ ${s.eas ? `<h2>Every verdict, attested on Sepolia</h2>
 ${req?.approveTx ? `<h2>Approved by the owner, after the lock</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. The owner's early approve was refused (BeforeReleaseTime, above). Once the one-day lock ended, the human owner approved it from their wallet ${a(eth(req.approveTx), 'approve')}, and the Bloxchain account ran the removal.</p></div>` : req ? `<h2>Waiting for the owner</h2>
 <div class="pending"><p>ramai's agent asked to remove ${esc(req.what.match(/\((.*)\)/)?.[1] ?? '')} from its disclosures ${a(eth(req.tx), 'request')}. Its Bloxchain account holds the request for a day. Only the human owner can approve it, from ${esc(when(req.releaseTime))}.</p></div>` : ''}
+
+${ops?.length ? `<h2>Every operation, read from the accounts</h2>
+<p>Each Bloxchain account keeps its own record of what was asked of it and how it ended. This table reads them live (<code>getTransaction</code>, id by id). Calls the guard refused never become records: they revert, and are listed above.</p>
+<div class="scroll"><table><thead><tr><th>Account</th><th class="num">#</th><th>Operation</th><th>Path</th><th>Asked by</th><th>Outcome</th></tr></thead><tbody>
+${ops.map((o) => `<tr><td>${a(ethAddr(o.account), o.label)}</td><td class="num">${o.txId}</td><td>${esc(o.what)}</td><td>${o.timeLocked ? 'time-locked request' : 'signed, then broadcast'}</td><td>${esc(who(o.requester))}</td><td>${esc(o.status)}</td></tr>`).join('')}
+</tbody></table></div>` : ''}
 
 ${hijack ? `<h2>A stolen key, cancelled by the owner</h2>
 <div class="pending"><p>To show what a stolen agent key can do, beli's agent key asked to point ${esc(hijack.name)}.alih.eth's payments at 0x…dEaD ${a(eth(hijack.tx), 'request')}. It can only ask: the change waits a day behind beli's Bloxchain account. The human owner cancelled it from their wallet the same evening ${a(eth(hijack.cancelTx), 'cancel')}, and ${esc(hijack.name)}'s payment address never changed.</p></div>` : ''}
