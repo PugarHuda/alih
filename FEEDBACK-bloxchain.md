@@ -25,6 +25,10 @@ From building alih: three BasicAccounts on Sepolia (owner = a human in Rabby, br
    *Suggestion:* a named error such as `TxNotPending(status)`, and an SDK helper that checks the status before building an approve or cancel.
 7. **A broadcaster that reviews before it submits is easy to add, and worth a doc page.** Following the workshop's advice, our ops broadcaster now decodes every meta-tx an agent hands it and refuses anything but `addDisclosure` on the registry with a sane consent (removals and payTo changes must take the time-locked path). The guard would refuse them anyway, but on chain and at a cost; refusing them off chain is free. A short "broadcaster as reviewer" recipe in the docs would help others do the same.
 
+8. **The guard whitelists a target per selector, not a payee or an amount.** To give the agent spending money with a cap and an allowlist we wrote a small treasury contract that only the account may call and that enforces both; the broadcaster checks the same rule first. A built-in "value/recipient policy" hook on registered functions would remove the extra contract.
+
+9. **Separating recovery from the owner was one owner-signed meta-tx** (`updateRecoveryRequestAndApprove`), with no time lock. Minting with `recovery = owner` is the easy default; the docs could suggest setting a separate recovery right after minting.
+
 ## Note for the write-up
 
 Bloxchain is what makes alih's audited number hard to inflate after the fact: removing a disclosed account raises revenue, so it needs the human owner and a one-day delay, while the agent can still add disclosures at any time. Allowed and rejected actions with tx links are in the README.

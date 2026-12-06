@@ -35,3 +35,4 @@ Changes from the plan made during the build, and why:
 - The directory of other teams' agents was not built: no team opted in, and the plan forbids labelling
   anyone without consent. Instead the auditor is sold to anyone in the x402 bazaar, and kopi buys an
   input from another team's agent.
+- On the last evening Claude Code wrote AlihLiveResolver, AlihTreasury and the owner-console steps for them; every on-chain change in those (registering live.alih.eth, the treasury guard and role batches, the recovery wallets) was signed by the human in Rabby.

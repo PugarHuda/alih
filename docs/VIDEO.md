@@ -27,7 +27,7 @@ Record the screens silently first, then the narration, then cut.
 | 8 | 3:05–3:25 | dashboard timeline steps 4–5, "transfer on Sepolia" | settled by the network (HIP-1215), name moved to beli, next payment to beli |
 | 9a | 3:25–3:35 | dashboard "Paid for revenue that keeps coming" | 1.5 USDC at settle, 0.5 held back, 0 outside revenue, holdback back to the buyer |
 | 9b | 3:35–3:40 | https://api.testnet.blocky402.com/discovery/resources (search "alih") | `/kopi/v1/brief` and `/audit/v1/pnl` listed for any agent |
-| 10 | 3:40–3:50 | dashboard top again | URL on screen |
+| 10 | 3:40–3:46 | the ENS app: search kopi.live.alih.eth, open it | avatar and the live audited revenue, answered over CCIP-read (`10-ens-live`) |
 
 ## Narration (≈510 words)
 
