@@ -259,6 +259,7 @@ const escH = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': 
 // An agent may write its own endpoint record, so only an https URL becomes a link.
 const isHttps = (u: string) => { try { return new URL(u).protocol === 'https:'; } catch { return false; } };
 let namesCache: { at: number; out: Promise<string> } | null = null;
+let namesGood: string | null = null;
 async function namesPage() {
   const S: any = SEPOLIA;
   const rows = await Promise.all(Object.entries<any>(S.businesses).map(async ([label, b]) => {
@@ -290,8 +291,16 @@ small{color:var(--slate)}.tag{font-size:12px;background:var(--slate);color:#fff;
 <p><small>Read ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC through UniversalResolverV2; refreshed every five minutes. JSON per name: <code>/ens/&lt;name&gt;</code>.</small></p></main></html>`;
 }
 app.get('/names', async (_req, res) => {
-  if (!namesCache || Date.now() - namesCache.at > 300_000) { namesCache = { at: Date.now(), out: namesPage() }; namesCache.out.catch(() => { namesCache = null; }); }
-  try { res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'").type('html').send(await namesCache.out); } catch (e) { console.error('names', e); res.status(502).type('text').send('could not read the directory from ENS; try again'); }
+  // One build at a time, at most every 5 min; a slow ENS RPC gets 25 s, then the last good page is served.
+  if (!namesCache || Date.now() - namesCache.at > 300_000) {
+    const c = { at: Date.now(), out: namesPage() };
+    namesCache = c;
+    c.out.then((html) => { namesGood = html; }, () => { if (namesCache === c) namesCache = null; });
+  }
+  const timeout = new Promise<null>((r) => setTimeout(() => r(null), 25_000));
+  const html = await Promise.race([namesCache.out.catch(() => null), timeout]) ?? namesGood;
+  if (!html) { if (namesCache && Date.now() - namesCache.at > 25_000) namesCache = null; return res.status(503).type('text').send('could not read the directory from ENS in time; try again'); }
+  res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'").type('html').send(html);
 });
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.
