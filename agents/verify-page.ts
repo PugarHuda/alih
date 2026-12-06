@@ -45,6 +45,7 @@ code,.hash{font-family:ui-monospace,Consolas,monospace;font-size:14px;overflow-w
 ${PRESETS.map((p, i) => `<label><input type="radio" name="preset" value="${p.id}"${i ? '' : ' checked'}> ${p.label}</label>`).join('')}
 <label><input type="radio" name="preset" value="custom"> Any Hedera account, alih-2:
  <input type="text" id="acct" placeholder="0.0.12345" pattern="0\\.0\\.\\d+" aria-label="Hedera account"> over the last <input type="number" id="days" value="7" min="1" max="7" aria-label="days"> days</label>
+<p style="margin:4px 0 0;font-size:14px;color:var(--slate)">For any account, a payer counts as arm's-length unless the chain links it to the business (created by it, funded by it, round-tripped). Your own agents on separate accounts are not linked, so they count until the business discloses them on its ENS name (ENSIP-28).</p>
 </fieldset>
 <button id="go">Run the verifier in my browser</button>
 </form>
