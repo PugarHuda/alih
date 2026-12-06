@@ -18,7 +18,8 @@ import { waitUntil } from '@vercel/functions';
 import { dashboard } from './dashboard.ts';
 import { paidFetch, logCost } from './shared/pay.ts';
 import { books, counterparty } from './shared/books.ts';
-import { payTo, disclosed, textOf, erc7930 } from './shared/ens.ts';
+import { payTo, disclosed, textOf, erc7930, sep } from './shared/ens.ts';
+import SEPOLIA from '../deployments/sepolia.json' with { type: 'json' };
 import { IDENTITY } from './shared/erc8004.ts';
 import { read } from './shared/alih.ts';
 import { parseAbi } from 'viem';
@@ -250,6 +251,45 @@ app.get('/ens/:name', async (req, res) => {
     if (!/ has no payment-preference$| is paid on chain \d+, not Hedera testnet$/.test(m)) console.error('ens', err);
     res.status(404).json({ error: /has no payment-preference|is paid on chain/.test(m) ? m.slice(0, 120) : 'could not read that ENS name' });
   }
+});
+// Free: the alih.eth subtree as a directory, every record read live from ENSv2 (and ENSIP-25 checked against
+// ERC-8004 on Hedera). Cached five minutes.
+const bizAbi = parseAbi(['function businessOf(bytes32 node) view returns (address controller, address agent, address resolver, address[] accounts, bool pruned)']);
+const escH = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+let namesCache: { at: number; out: Promise<string> } | null = null;
+async function namesPage() {
+  const S: any = SEPOLIA;
+  const rows = await Promise.all(Object.entries<any>(S.businesses).map(async ([label, b]) => {
+    const name = `${label}.alih.eth`;
+    const [biz, pay, disc, ctx, web, status, e25] = await Promise.all([
+      sep.readContract({ address: S.alihRegistry, abi: bizAbi, functionName: 'businessOf', args: [b.node] }).catch(() => null) as Promise<any>,
+      payTo(name).catch(() => null), disclosed(name).catch(() => [] as string[]), textOf(name, 'agent-context').catch(() => ''),
+      textOf(name, 'agent-endpoint[web]').catch(() => ''), textOf(name, 'alih.status').catch(() => ''),
+      AGENT_IDS[name] ? ensip25(name, AGENT_IDS[name]).catch(() => null) : Promise.resolve(null),
+    ]);
+    const ctl = biz?.[0] ?? '';
+    const ctlLabel = Object.entries<any>(S.bloxchain).find(([k, x]) => k !== 'owner' && typeof x === 'string' && x.toLowerCase() === String(ctl).toLowerCase())?.[0];
+    return `<tr><td><b>${escH(name)}</b>${status === 'pruned' || biz?.[4] ? ' <span class="tag">pruned</span>' : ''}<br><small>${escH(ctx)}</small></td>
+<td><a href="https://sepolia.etherscan.io/address/${escH(ctl)}" target="_blank" rel="noopener">${escH(String(ctl).slice(0, 6) + '…' + String(ctl).slice(-4))}</a><br><small>${ctlLabel ? escH(ctlLabel) + "'s Bloxchain account" : 'the human owner'}</small></td>
+<td>${pay ? `<a href="https://hashscan.io/testnet/account/${escH(pay)}" target="_blank" rel="noopener">${escH(pay)}</a>` : 'none'}</td>
+<td>${disc.length ? disc.map(escH).join('<br>') : 'none'}</td>
+<td>${web ? `<a href="${escH(web)}" target="_blank" rel="noopener">${escH(web.replace(/^https?:\/\//, ''))}</a>` : ''}</td>
+<td>${e25 ? (e25.verified ? `verified with ERC-8004 #${e25.agentId}` : 'not verified') : 'n/a'}</td></tr>`;
+  }));
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>alih.eth: the directory</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>:root{--paper:#EEF1F4;--ink:#1B2733;--slate:#6B7785;--rule:#CDD4DC;--link:#2B4FD8}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:48px 24px 80px}h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 14px;font-weight:800}p{max-width:70ch}a{color:var(--link)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin-top:20px}th,td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--rule)}th{font-size:13px;color:var(--slate);font-weight:600}
+small{color:var(--slate)}.tag{font-size:12px;background:var(--slate);color:#fff;border-radius:4px;padding:1px 6px}</style>
+<main><p><a href="/">← alih</a></p><h1>The alih.eth directory</h1>
+<p>Every business under <code>alih.eth</code> on ENSv2 (Sepolia), read live: who controls the name, where it is paid (ENSIP-31, read again on every x402 call), the accounts it admits it runs (ENSIP-28, each with a signed consent), its endpoint (ENSIP-26), and whether its ERC-8004 identity on Hedera and its name point at each other (ENSIP-25). Audit any of them by name at <a href="/verify">/verify</a>.</p>
+<div class="scroll"><table><thead><tr><th>Name and context</th><th>Controlled by</th><th>Paid to (Hedera)</th><th>Disclosed accounts</th><th>Endpoint</th><th>ENSIP-25</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+<p><small>Read ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC through UniversalResolverV2; refreshed every five minutes. JSON per name: <code>/ens/&lt;name&gt;</code>.</small></p></main></html>`;
+}
+app.get('/names', async (_req, res) => {
+  if (!namesCache || Date.now() - namesCache.at > 300_000) { namesCache = { at: Date.now(), out: namesPage() }; namesCache.out.catch(() => { namesCache = null; }); }
+  try { res.type('html').send(await namesCache.out); } catch (e) { console.error('names', e); res.status(502).type('text').send('could not read the directory from ENS; try again'); }
 });
 app.get('/verify/pnl.js', (_req, res) => res.type('text/javascript').set('Cache-Control', 'public, max-age=300').send(VERIFIER_JS));
 // Free: our own P&L from the HCS ledger, outside money and money between our own accounts kept apart.

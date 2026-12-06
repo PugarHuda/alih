@@ -133,6 +133,7 @@ footer{margin-top:72px;font-size:14px;color:var(--slate)}footer p{max-width:none
 <p class="caption">${ramai.payments} x402 payments to ${a(hashAcct(ramai.business), ramai.business)}. ${ramai.byPayer.filter((p: any) => p.status === 'proven-related').map((p: any) => `${a(hashAcct(p.payer), p.payer)} (${p.count} payments)`).join(' and ')} were created by ramai itself, proven from their creation records on the mirror node. ${a('/verify', 'Re-run this verdict in your browser')}: it reads the mirror node directly and checks the hash the reviewers signed.</p>
 
 <h2>The businesses, read from ENS now</h2>
+<p class="caption">The whole <code>alih.eth</code> subtree, with every record and the ENSIP-25 check, is at <a href="/names">/names</a>.</p>
 <div class="scroll"><table><thead><tr><th>Name</th><th>Controlled by</th><th>Paid to (Hedera)</th><th>Disclosed accounts</th><th>Audited share</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="caption">Audited share is the ERC-8004 reputation feedback audit.alih.eth posted on Hedera. kopi's 100% is true by the method and still not outside money: its buyers were our own agents, which the chain cannot link (see our own books below).</p>
 
