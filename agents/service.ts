@@ -49,8 +49,8 @@ export async function brief() {
   const worst = Math.max(Math.abs(dexGap), Math.abs(nextMove));
   const risk = worst > 0.03 ? 'high' : worst > 0.01 ? 'medium' : 'low';
   return { pair: 'HBAR/USD', networkRate: network, nextNetworkRate: next, dexPrice, dexGap, nextMove, risk,
-    volatility: await input(ORACLE7), divergence: await input(SPREAD),
-    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986', `${ORACLE7.name} (x402, bought by the seller)`, `${SPREAD.name} (x402, bought by the seller)`], at: rate.timestamp };
+    volatility: await input(ORACLE7), divergence: await input(SPREAD), oracleGap: await input(SPREAD_HBAR),
+    sources: ['hedera mainnet mirror /network/exchangerate', 'saucerswap mainnet WHBAR 0.0.1456986', `${ORACLE7.name} (x402, bought by the seller)`, `${SPREAD.name} (x402, bought by the seller)`, `${SPREAD_HBAR.name} ${SPREAD_HBAR.what} (x402, bought by the seller)`], at: rate.timestamp };
 }
 
 // Inputs bought from other teams' agents over x402, 0.01 HBAR each, both logged as costs on the HCS ledger:
@@ -61,12 +61,14 @@ export async function brief() {
 type Input = { name: string; what: string; url: string; payTo: string; tinybar: bigint };
 const ORACLE7: Input = { name: 'oracle7.lien.eth', what: 'HBAR-USD', url: 'https://oracle7-production.up.railway.app/quote/HBAR-USD', payTo: '0.0.11716440', tinybar: 1_000_000n };
 const SPREAD: Input = { name: 'Spread', what: 'cross-venue divergence', url: 'https://spread-agent.vercel.app/signal/divergence', payTo: '0.0.11695211', tinybar: 1_000_000n };
+// Built by Spread on our request: SaucerSwap's USDC/HBAR pool against Chainlink's HBAR/USD feed, a third source.
+const SPREAD_HBAR: Input = { name: 'Spread', what: 'HBAR pool vs Chainlink', url: 'https://spread-agent.vercel.app/signal/hbar', payTo: '0.0.11695211', tinybar: 1_000_000n };
 const bought = new Map<string, { at: number; value: Promise<any> }>();
 function input(i: Input) {
   if (!process.env.KOPI_PRIVATE_KEY) return null;
   // The slot is taken before paying, so concurrent briefs share one purchase per window.
-  let b = bought.get(i.name);
-  if (!b || Date.now() - b.at >= 600_000) bought.set(i.name, (b = { at: Date.now(), value: buy(i) }));
+  let b = bought.get(i.url);
+  if (!b || Date.now() - b.at >= 600_000) bought.set(i.url, (b = { at: Date.now(), value: buy(i) }));
   return b.value;
 }
 async function buy(i: Input) {
