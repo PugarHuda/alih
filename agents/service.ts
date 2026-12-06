@@ -105,9 +105,12 @@ routes['GET /audit/v1/pnl'] = {
   resource: `${ORIGIN}/audit/v1/pnl`,
 } as any;
 
+// The same audit over A2A (JSON-RPC message/send), for agents that discover skills from an agent card.
+routes['POST /a2a'] = { ...(routes['GET /audit/v1/pnl'] as any), description: 'audit.alih.eth over A2A: message/send with a Hedera account or ENS name in the text', resource: `${ORIGIN}/a2a`, extensions: undefined } as any;
+
 // Ledger: once the facilitator has settled, the business records the revenue it just earned.
 app.use((req, res, next) => {
-  const biz = req.path.split('/')[1];
+  const biz = req.path === '/a2a' ? 'audit' : req.path.split('/')[1];
   const role = biz.toUpperCase();
   // Only a seller whose key this deployment holds writes its own ledger line.
   if ([...BUSINESSES, 'audit'].includes(biz) && TOPICS && process.env[`${role}_PRIVATE_KEY`]) res.on('finish', () => {
@@ -125,6 +128,15 @@ app.get('/audit/v1/pnl', (req, res, next) => {
   const { account, name, days = '7' } = req.query as Record<string, string>;
   if (!/^0\.0\.\d+$/.test(account ?? '') && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(name ?? '')) return res.status(400).json({ error: 'give account=0.0.N or name=<ens name>' });
   if (!(Number(days) >= 1 && Number(days) <= 7)) return res.status(400).json({ error: 'days must be 1 to 7' });
+  next();
+});
+// A2A request: refused before the paywall unless it is a message/send naming one account or ENS name.
+app.post('/a2a', express.json({ limit: '16kb' }), (req, res, next) => {
+  const { jsonrpc, id, method, params } = req.body ?? {};
+  const text = (params?.message?.parts ?? []).filter((p: any) => p?.kind === 'text').map((p: any) => String(p.text)).join(' ');
+  const target = a2aTarget(text);
+  if (jsonrpc !== '2.0' || method !== 'message/send' || !target) return res.status(400).json({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message: 'send message/send with a Hedera account (0.0.N) or an ENS name in a text part; optional "days 1-7"' } });
+  res.locals.a2a = { id, target, contextId: params.message.contextId };
   next();
 });
 app.use(paymentMiddleware(routes as any, server));
@@ -207,6 +219,36 @@ app.get('/audit/v1/pnl', async (req, res) => {
     res.status(502).json({ error: 'audit could not finish; you were not charged' });
   }
 });
+
+/** The audit target in an A2A text: an account id or an ENS name, plus an optional window in days. */
+export function a2aTarget(text: string) {
+  const account = text.match(/\b0\.0\.\d+\b/)?.[0], name = text.toLowerCase().match(/\b[a-z0-9-]+(\.[a-z0-9-]+)*\.eth\b/)?.[0];
+  if (!account && !name) return null;
+  const days = Math.min(7, Math.max(1, Number(text.match(/\b([1-7])\s*days?\b/i)?.[1] ?? 7)));
+  return { account, name: account ? undefined : name, days };
+}
+app.post('/a2a', async (_req, res) => {
+  const { id, target, contextId } = res.locals.a2a;
+  try {
+    const business = target.account ?? await payTo(target.name);
+    const a = await runAudit(business, target.name ? await disclosed(target.name) : [], target.days);
+    const summary = `${target.name ?? business}: ${a.claimedHbar} HBAR claimed, ${a.auditedHbar} HBAR audited over ${target.days} day(s), ${a.evidence.length} related payer(s) found. Verdict hash ${a.verdictHash}.`;
+    res.json({ jsonrpc: '2.0', id, result: { kind: 'message', role: 'agent', messageId: crypto.randomUUID(), contextId, parts: [{ kind: 'text', text: summary }, { kind: 'data', data: { name: target.name ?? null, ...a } }] } });
+  } catch (e) {
+    console.error('a2a', e);
+    // An error status means x402 does not settle.
+    res.status(502).json({ jsonrpc: '2.0', id, error: { code: -32603, message: 'audit could not finish; you were not charged' } });
+  }
+});
+// A2A agent card (protocol 0.3).
+app.get('/.well-known/agent-card.json', (_req, res) => res.json({
+  protocolVersion: '0.3.0', name: 'audit.alih.eth', version: '1.0.0', url: `${ORIGIN}/a2a`, preferredTransport: 'JSONRPC',
+  description: 'Audits the revenue of a Hedera agent from public chain data: payments from accounts the agent created or funded are not revenue unless it disclosed them on its ENS name (ENSIP-28). Paid per call over x402 on Hedera testnet.',
+  provider: { organization: 'alih', url: ORIGIN }, documentationUrl: 'https://github.com/PugarHuda/alih',
+  capabilities: { streaming: false, pushNotifications: false }, defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain', 'application/json'],
+  securitySchemes: { x402: { type: 'http', scheme: 'x402', description: `x402 exact, hedera:testnet, ${Number(AUDIT_PRICE_TINYBAR) / 1e8} HBAR per call, payee = payment-preference of audit.alih.eth` } },
+  skills: [{ id: 'audit', name: 'Audited revenue', description: 'Claimed vs audited HBAR revenue of a Hedera account or ENS-named agent over 1-7 days, the related payers found, and a verdict hash signed by the attestation key.', tags: ['audit', 'revenue', 'hedera', 'ens', 'x402'], examples: ['audit kopi.alih.eth', 'audit 0.0.10388560 over 3 days'] }],
+}));
 
 // Free, our own businesses only, one run per business per 10 minutes: the same audit the paid route sells.
 const tried = new Map<string, { at: number; out: Promise<any> }>();
