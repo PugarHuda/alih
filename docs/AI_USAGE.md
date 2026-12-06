@@ -36,3 +36,4 @@ Changes from the plan made during the build, and why:
   anyone without consent. Instead the auditor is sold to anyone in the x402 bazaar, and kopi buys an
   input from another team's agent.
 - On the last evening Claude Code wrote AlihLiveResolver, AlihTreasury and the owner-console steps for them; every on-chain change in those (registering live.alih.eth, the treasury guard and role batches, the recovery wallets) was signed by the human in Rabby.
+- Testing the broadcaster's LLM reviewer for real on the last night showed it judged backwards without context: it vetoed an honest disclosure and passed a payment to an unknown address. The prompt now explains that a disclosure only lowers audited revenue; re-run, it passes the disclosure and vetoes both the payment and a disclosure removal. The deterministic rules and the treasury already refused that payment either way.
